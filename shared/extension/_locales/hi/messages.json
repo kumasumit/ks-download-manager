@@ -32,8 +32,6 @@
   "err_no_permission": {"message": "इस साइट पर इजाज़त नहीं है"},
   "err_unknown": {"message": "नहीं हो पाया"},
   "videoDownload": {"message": "वीडियो डाउनलोड करें"},
-  "qualityBest": {"message": "उपलब्ध सबसे अच्छी क्वालिटी"},
-  "qualityAudio": {"message": "सिर्फ़ ऑडियो"},
   "videoToggle": {"message": "वीडियो बटन दिखाएं"},
   "err_reload": {"message": "यह पेज रीलोड करें"}
 }

@@ -1,9 +1,9 @@
 // The video button on free streaming sites (specs/plan-video-button.md): on the playing
-// video's top-right corner, also in full screen. One click opens the list of qualities; a
-// choice sends the page's address to the app. It lives in a closed shadow root, reacts only
-// to the user's own clicks, and does nothing between events: no polling.
+// video's top-right corner, also in full screen. One click sends the page's address to the
+// app, which downloads the best available quality. It lives in a closed shadow root, reacts
+// only to the user's own click, and does nothing between events: no polling.
 
-import { QUALITIES, type Quality, type Reply, replyText } from "./messages";
+import { type Reply, replyText } from "./messages";
 import { isUnnamedPlayer, videoPageUrl } from "./site-rules";
 import { corner, mainVideo } from "./video-place";
 
@@ -12,7 +12,7 @@ const TAG = "ks-video-button";
 const IDLE_MS = 3000;
 
 const STYLE = `
-  :host { all: initial; position: fixed; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+  :host { all: initial; position: fixed; z-index: 2147483647; display: flex;
     font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
   :host(:not(:popover-open)) { display: none; }
   button { font: inherit; color: #fff; border: 0; cursor: pointer; }
@@ -21,11 +21,6 @@ const STYLE = `
   .main:hover { background: #1e40af; }
   .main[data-state="busy"] { opacity: .8; cursor: progress; }
   .main[data-state="error"] { background: #b91c1c; }
-  [role="menu"] { display: flex; flex-direction: column; min-width: 160px; padding: 4px; border-radius: 10px;
-    background: #111827; box-shadow: 0 4px 16px rgb(0 0 0 / .45); }
-  [role="menu"][hidden] { display: none; }
-  [role="menuitem"] { background: none; border-radius: 6px; padding: 8px 10px; text-align: start; white-space: nowrap; }
-  [role="menuitem"]:hover, [role="menuitem"]:focus-visible { background: #1d4ed8; }
   button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
   @media (prefers-reduced-motion: no-preference) { .main { transition: background .12s; } }
 `;
@@ -60,21 +55,15 @@ function start() {
   const main = document.createElement("button");
   main.type = "button";
   main.className = "main";
-  main.setAttribute("aria-haspopup", "menu");
-  const menu = document.createElement("div");
-  menu.setAttribute("role", "menu");
-  menu.hidden = true;
   const say = (words: string) => {
     main.replaceChildren(arrow(), document.createTextNode(words));
   };
   say(label);
-  root.append(style, main, menu);
+  root.append(style, main);
   document.documentElement.append(host);
 
   let enabled = false;
   let video: HTMLVideoElement | null = null;
-  /** The address the open list is for: what the user saw when opening it. */
-  let wanted: string | null = null;
   let over = false;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
@@ -128,8 +117,6 @@ function start() {
 
   function hide() {
     clearTimeout(idle);
-    menu.hidden = true;
-    wanted = null;
     if (open()) host.hidePopover();
   }
 
@@ -137,7 +124,7 @@ function start() {
     clearTimeout(idle);
     idle = setTimeout(() => {
       // Not while it is being used.
-      if (over || !menu.hidden || main.dataset.state) rest();
+      if (over || main.dataset.state) rest();
       else hide();
     }, IDLE_MS);
   }
@@ -155,13 +142,13 @@ function start() {
   /** After the page changed: keep the shown button on the right video. */
   function check() {
     if (!open()) return;
-    if (!current() || (wanted && wanted !== current())) return hide();
+    if (!current()) return hide();
     if (!video?.isConnected || video.getBoundingClientRect().width === 0) video = find();
     if (!video) hide();
     else place();
   }
 
-  function send(url: string, quality: Quality | undefined) {
+  function send(url: string) {
     main.dataset.state = "busy";
     say(sending);
     const done = (r: Reply | null) => {
@@ -175,42 +162,16 @@ function start() {
       place();
     };
     try {
-      chrome.runtime.sendMessage<Reply>({ type: "send", kind: "video", url, quality }).then(done, () => done(null));
+      chrome.runtime.sendMessage<Reply>({ type: "send", kind: "video", url }).then(done, () => done(null));
     } catch {
       done(null); // the extension was reloaded: this page has to be reloaded too
     }
   }
 
-  const choices: [string, Quality | undefined][] = [
-    [text("qualityBest"), undefined],
-    ...QUALITIES.map((q): [string, Quality] => [q === "audio" ? text("qualityAudio") : q, q]),
-  ];
-  for (const [words, quality] of choices) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.setAttribute("role", "menuitem");
-    item.textContent = words;
-    item.addEventListener("click", (e) => {
-      if (!e.isTrusted || !wanted) return;
-      const url = wanted;
-      menu.hidden = true;
-      wanted = null;
-      send(url, quality);
-    });
-    menu.append(item);
-  }
   main.addEventListener("click", (e) => {
     if (!e.isTrusted || main.dataset.state === "busy") return;
-    wanted = menu.hidden ? current() : null;
-    menu.hidden = wanted === null;
-    place();
-  });
-  root.addEventListener("keydown", (e) => {
-    if ((e as KeyboardEvent).key !== "Escape") return;
-    menu.hidden = true;
-    wanted = null;
-    main.focus();
-    place();
+    const url = current();
+    if (url) send(url);
   });
   // Nothing done on the button reaches the page (a click or a key must not pause the video).
   for (const ev of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup"]) {

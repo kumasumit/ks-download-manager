@@ -549,7 +549,5 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `err_no_permission` | Not allowed on this site | इस साइट पर इजाज़त नहीं है |
 | `err_unknown` | Failed | नहीं हो पाया |
 | `videoDownload` | Download video | वीडियो डाउनलोड करें |
-| `qualityBest` | Best available | उपलब्ध सबसे अच्छी क्वालिटी |
-| `qualityAudio` | Audio only | सिर्फ़ ऑडियो |
 | `videoToggle` | Show the video button | वीडियो बटन दिखाएं |
 | `err_reload` | Reload this page | यह पेज रीलोड करें |

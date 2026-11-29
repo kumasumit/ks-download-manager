@@ -17,7 +17,7 @@ Production v0.4.1 shows one floating **Download** button at the bottom right of 
 
 | # | Decision |
 |---|---|
-| V1 | **A button on the video:** a small "Download video" button at the playing video's top-right corner. It appears when the video plays or the pointer is over it, hides after 3 s without movement, and stays available in full screen. One click opens a short list ("Best available" first, then the resolutions, then "Audio only"); a choice sends the video to the app. |
+| V1 | **A button on the video:** a small "Download video" button at the playing video's top-right corner. It appears when the video plays or the pointer is over it, hides after 3 s without movement, and stays available in full screen. One click sends the video to the app, which downloads it the way it does today (the best available quality); there is no quality list, in keeping with the app's existing "no quality picker" rule. |
 | V2 | **Free streaming sites only,** where yt-dlp already downloads the page: YouTube (watch pages, Shorts, embedded players), Vimeo, Dailymotion and the other free sites on a fixed list in `site-rules.ts`. The page address goes to the app as `kind: video`, exactly as the YouTube button does today. No other site, no paid or signed-in service, nothing protected by DRM. |
 | V3 | **On by default,** with a "Show the video button" switch in the extension's toolbar popup, styled like the popup is now. |
 | V4 | **Robust placement:** the button finds the site's `<video>` element through a `MutationObserver` and `play` events, and follows in-page navigation (YouTube's `yt-navigate-finish`), so it survives site redesigns and moving between videos. No polling. |
@@ -40,7 +40,7 @@ Before the new button, the session finds why the owner sees no button on YouTube
 
 ## Acceptance criteria
 
-1. On a YouTube watch page, a Short and an embedded YouTube player, the button appears on the video within 1 s of it playing, in normal and full-screen view; "Best available" downloads it.
+1. On a YouTube watch page, a Short and an embedded YouTube player, the button appears on the video within 1 s of it playing, in normal and full-screen view; one click downloads it at the best available quality.
 2. Moving to the next YouTube video without a page reload keeps the button working, for the new video.
 3. On Vimeo and Dailymotion, the same button downloads the video.
 4. On a site not on the list, no button appears.
@@ -57,3 +57,4 @@ Other sites, stream sniffing, paid or DRM-protected services, screen recording, 
 
 - 2026-11-29, Claude Opus 5.5 · medium: first draft (every site, stream detection).
 - 2026-11-29, Claude Opus 5.5 · medium: narrowed by the owner to free streaming sites like YouTube; desktop interface unchanged; approved.
+- 2026-11-29, Claude Opus 5.5 · medium: no quality list on the button (one click, best available), to keep the app's existing "no quality picker" rule; no new message field.

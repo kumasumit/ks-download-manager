@@ -4,22 +4,16 @@
 
 export type Kind = "video" | "image" | "file";
 
-/** The video button's choices besides "Best available" (`video.rs`, `Quality`). */
-export const QUALITIES = ["1080p", "720p", "480p", "360p", "audio"] as const;
-export type Quality = (typeof QUALITIES)[number];
-
-/** What a content script may send to the app: a video page (with an optional quality) or an
- * image, never anything else. Returns the message for the app, or null. */
-export function contentAdd(m: { kind?: unknown; url?: unknown; quality?: unknown }): object | null {
+/** What a content script may send to the app: a video page or an image, never anything else.
+ * Returns the message for the app, or null. */
+export function contentAdd(m: { kind?: unknown; url?: unknown }): object | null {
   if ((m.kind !== "video" && m.kind !== "image") || !isHttpUrl(m.url)) return null;
-  if (m.quality === undefined) return { type: "add", v: 1, kind: m.kind, url: m.url };
-  if (m.kind !== "video" || !QUALITIES.includes(m.quality as Quality)) return null;
-  return { type: "add", v: 1, kind: m.kind, url: m.url, quality: m.quality };
+  return { type: "add", v: 1, kind: m.kind, url: m.url };
 }
 
 /** Content script or popup → background. */
 export type ToBackground =
-  | { type: "send"; kind: "video" | "image"; url: string; quality?: Quality }
+  | { type: "send"; kind: "video" | "image"; url: string }
   | { type: "tabVideo" }
   | { type: "ping" }
   | { type: "setDownloads"; on: boolean }

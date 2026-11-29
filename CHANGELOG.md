@@ -8,7 +8,7 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ### Added
 
-- A **Download video** button on the playing video itself, on YouTube (watch pages, Shorts and embedded players), Vimeo, Dailymotion, TED, Internet Archive and Twitch (past broadcasts and clips), also in full screen. It offers the best available quality, 1080p, 720p, 480p, 360p or audio only. It replaces the button at the bottom of YouTube pages; a switch in the extension's popup hides it. Update the app and the extension together.
+- A **Download video** button on the playing video itself, on YouTube (watch pages, Shorts and embedded players), Vimeo, Dailymotion, TED, Internet Archive and Twitch (past broadcasts and clips), also in full screen. One click downloads the best available quality. It replaces the button at the bottom of YouTube pages; a switch in the extension's popup hides it.
 
 ### Changed
 

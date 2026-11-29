@@ -234,7 +234,6 @@ mod tests {
             added_at: 0,
             queue: None,
             playlist: None,
-            quality: None,
         }
     }
 

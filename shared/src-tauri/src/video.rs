@@ -35,34 +35,6 @@ const DENO_EXE: &str = "deno.exe";
 #[cfg(not(target_os = "windows"))]
 const DENO_EXE: &str = "deno";
 
-/// A choice made on the browser's video button. No choice means the best available.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Quality {
-    #[serde(rename = "1080p")]
-    P1080,
-    #[serde(rename = "720p")]
-    P720,
-    #[serde(rename = "480p")]
-    P480,
-    #[serde(rename = "360p")]
-    P360,
-    #[serde(rename = "audio")]
-    Audio,
-}
-
-impl Quality {
-    /// The resolution cap, for the video choices.
-    pub fn height(self) -> Option<u32> {
-        match self {
-            Self::P1080 => Some(1080),
-            Self::P720 => Some(720),
-            Self::P480 => Some(480),
-            Self::P360 => Some(360),
-            Self::Audio => None,
-        }
-    }
-}
-
 /// Where the bundled programs are. yt-dlp can be replaced at run time by a newer copy
 /// in the app data folder ("Update video component").
 pub struct Tools {
@@ -154,20 +126,9 @@ impl Tools {
     /// rate, then bitrate, joined with the best audio; MP4 when the codecs fit, else MKV.
     /// Never re-encoded. "Prefer MP4" only breaks ties toward MP4-friendly codecs at the
     /// same resolution and frame rate; it never lowers the resolution.
-    ///
-    /// `quality` is a choice made on the browser's video button: a resolution cap (the best
-    /// at or below it; the smallest the site has when all are larger) or the sound alone,
-    /// copied out of its container when needed, never re-encoded.
-    pub fn format_args(&self, quality: Option<Quality>) -> Vec<OsString> {
-        let args: Vec<String> = match quality {
-            Some(Quality::Audio) => ["-f", "ba/b", "-S", "br", "--extract-audio", "--audio-format", "best"].map(String::from).to_vec(),
-            q => {
-                let res = q.and_then(Quality::height).map_or_else(|| "res".to_owned(), |h| format!("res:{h}"));
-                let ties = if self.prefer_mp4() { "fps,vcodec:h264,acodec:aac,br" } else { "fps,br" };
-                ["-f", "bv*+ba/b", "-S", &format!("{res},{ties}"), "--merge-output-format", "mp4/mkv"].map(String::from).to_vec()
-            }
-        };
-        args.into_iter().map(OsString::from).collect()
+    pub fn format_args(&self) -> Vec<OsString> {
+        let sort = if self.prefer_mp4() { "res,fps,vcodec:h264,acodec:aac,br" } else { "res,fps,br" };
+        ["-f", "bv*+ba/b", "-S", sort, "--merge-output-format", "mp4/mkv"].iter().map(OsString::from).collect()
     }
 
     fn command(&self, args: Vec<OsString>, url: &str) -> Command {
@@ -184,7 +145,7 @@ impl Tools {
     /// With `playlist` off, a video link that also names a playlist (`watch?v=…&list=…`)
     /// is that one video; a playlist link is a playlist either way.
     pub async fn info(&self, url: &str, playlist: bool) -> Result<VideoInfo, VideoError> {
-        let mut args = self.format_args(None);
+        let mut args = self.format_args();
         args.extend(["-J".into(), "--flat-playlist".into()]);
         args.push(if playlist { "--yes-playlist".into() } else { "--no-playlist".into() });
         let mut c = self.command(args, url);
@@ -209,7 +170,6 @@ impl Tools {
     pub async fn download(
         &self,
         url: &str,
-        quality: Option<Quality>,
         temp: &Path,
         cancel: CancelToken,
         progress: VideoProgress,
@@ -219,7 +179,7 @@ impl Tools {
         home.push(temp);
         let mut tmp = OsString::from("temp:");
         tmp.push(temp);
-        let mut args = self.format_args(quality);
+        let mut args = self.format_args();
         args.extend(
             [
                 "--no-playlist",
@@ -669,22 +629,12 @@ mod tests {
     #[test]
     fn best_quality_never_re_encodes_and_prefers_mp4_only_at_equal_resolution() {
         let t = tools();
-        let a: Vec<String> = t.format_args(None).iter().map(|s| s.to_string_lossy().into_owned()).collect();
+        let a: Vec<String> = t.format_args().iter().map(|s| s.to_string_lossy().into_owned()).collect();
         assert_eq!(a, ["-f", "bv*+ba/b", "-S", "res,fps,br", "--merge-output-format", "mp4/mkv"]);
         t.set_prefer_mp4(true);
-        let a: Vec<String> = t.format_args(None).iter().map(|s| s.to_string_lossy().into_owned()).collect();
+        let a: Vec<String> = t.format_args().iter().map(|s| s.to_string_lossy().into_owned()).collect();
         assert!(a[3].starts_with("res,fps,"), "resolution and frame rate still come first");
         assert!(!a.iter().any(|x| x.contains("recode") || x.contains("remux")));
-    }
-
-    #[test]
-    fn a_chosen_quality_caps_the_resolution_or_takes_the_sound_alone() {
-        let t = tools();
-        let args = |q| t.format_args(Some(q)).iter().map(|s| s.to_string_lossy().into_owned()).collect::<Vec<_>>();
-        assert_eq!(args(Quality::P720), ["-f", "bv*+ba/b", "-S", "res:720,fps,br", "--merge-output-format", "mp4/mkv"]);
-        assert_eq!(args(Quality::Audio), ["-f", "ba/b", "-S", "br", "--extract-audio", "--audio-format", "best"]);
-        t.set_prefer_mp4(true);
-        assert_eq!(args(Quality::P1080)[3], "res:1080,fps,vcodec:h264,acodec:aac,br");
     }
 
     #[test]

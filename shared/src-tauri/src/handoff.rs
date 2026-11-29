@@ -72,9 +72,6 @@ pub enum Request {
         v: u32,
         kind: AddKind,
         url: String,
-        /// A video only: the choice made on the video button. Absent: the best available.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        quality: Option<crate::video::Quality>,
         /// A browser download only (`kind: file`): what the browser would send with it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         headers: Option<BrowserHeaders>,
@@ -161,10 +158,7 @@ pub fn validate(r: &Request) -> Result<(), Reply> {
     if v != 1 {
         return Err(Reply::err("bad_request"));
     }
-    if let Request::Add { url, kind, quality, headers, .. } = r {
-        if quality.is_some() && *kind != AddKind::Video {
-            return Err(Reply::err("bad_request"));
-        }
+    if let Request::Add { url, kind, headers, .. } = r {
         if !http_url_ok(url) {
             return Err(Reply::err("bad_url"));
         }
@@ -904,7 +898,7 @@ mod tests {
         ] {
             assert!(serde_json::from_str::<Request>(bad).is_err(), "{bad}");
         }
-        let add = |url: &str| Request::Add { v: 1, kind: AddKind::Image, url: url.into(), quality: None, headers: None };
+        let add = |url: &str| Request::Add { v: 1, kind: AddKind::Image, url: url.into(), headers: None };
         for url in ["file:///etc/passwd", "javascript:alert(1)", "https://user:pw@example.com/a.jpg", "https://", "https://a/\nb"] {
             assert!(validate(&add(url)).is_err(), "{url}");
         }
@@ -914,26 +908,13 @@ mod tests {
     }
 
     #[test]
-    fn a_quality_comes_only_with_a_video_and_only_from_the_list() {
-        let add = |kind: &str, quality: &str| {
-            serde_json::from_str::<Request>(&format!(r#"{{"type":"add","v":1,"kind":"{kind}","url":"https://a.example/v","quality":"{quality}"}}"#))
-        };
-        for q in ["1080p", "720p", "480p", "360p", "audio"] {
-            assert!(validate(&add("video", q).unwrap()).is_ok(), "{q}");
-        }
-        assert!(add("video", "best[height<9]").is_err(), "only the listed choices");
-        assert!(validate(&add("file", "720p").unwrap()).is_err());
-        assert!(validate(&add("image", "audio").unwrap()).is_err());
-    }
-
-    #[test]
     fn browser_headers_come_only_with_a_browser_download_and_are_checked() {
         let ok: Request = serde_json::from_str(
             r#"{"type":"add","v":1,"kind":"file","url":"https://files.example.com/a.zip","headers":{"cookie":"s=1; t=2","referer":"https://example.com/page","userAgent":"Mozilla/5.0"}}"#,
         )
         .unwrap();
         assert!(validate(&ok).is_ok());
-        let with = |kind: AddKind, h: BrowserHeaders| Request::Add { v: 1, kind, url: "https://a/b.zip".into(), quality: None, headers: Some(h) };
+        let with = |kind: AddKind, h: BrowserHeaders| Request::Add { v: 1, kind, url: "https://a/b.zip".into(), headers: Some(h) };
         let h = BrowserHeaders { cookie: Some("s=1".into()), ..BrowserHeaders::default() };
         assert!(validate(&with(AddKind::Image, h.clone())).is_err(), "only for browser downloads");
         assert!(validate(&with(AddKind::File, BrowserHeaders { cookie: Some("a=1\r\nX: y".into()), ..BrowserHeaders::default() })).is_err(), "no line breaks");

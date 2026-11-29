@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { contentAdd, QUALITIES } from "../src/messages.ts";
+import { contentAdd } from "../src/messages.ts";
 import { VIDEO_MATCHES, isUnnamedPlayer, unnamedPlayerVideo, videoPageUrl } from "../src/site-rules.ts";
 import { corner, mainVideo } from "../src/video-place.ts";
 
@@ -74,14 +74,11 @@ test("the manifest runs the button on exactly the listed pages, in embedded play
   assert.deepEqual(manifest.host_permissions, ["https://*/*", "http://*/*"]);
 });
 
-test("a content script can send only a video or an image, and only a listed quality", () => {
+test("a content script can send only a video or an image", () => {
   const url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
   assert.deepEqual(contentAdd({ kind: "video", url }), { type: "add", v: 1, kind: "video", url });
-  for (const quality of QUALITIES) assert.deepEqual(contentAdd({ kind: "video", url, quality }), { type: "add", v: 1, kind: "video", url, quality });
   assert.equal(contentAdd({ kind: "file", url }), null);
   assert.equal(contentAdd({ kind: "video", url: "file:///etc/passwd" }), null);
-  assert.equal(contentAdd({ kind: "video", url, quality: "bestvideo" }), null);
-  assert.equal(contentAdd({ kind: "image", url, quality: "audio" }), null);
 });
 
 test("a web page cannot press the button or message the extension", () => {
@@ -89,7 +86,7 @@ test("a web page cannot press the button or message the extension", () => {
   assert.match(file("src/background.ts"), /sender\.id !== chrome\.runtime\.id\) return/);
   const script = file("src/video.ts");
   assert.match(script, /attachShadow\(\{ mode: "closed" \}\)/);
-  assert.equal(script.match(/addEventListener\("click", \(e\) => \{\n\s+if \(!e\.isTrusted/g)?.length, 2, "both the button and the choices");
+  assert.equal(script.match(/addEventListener\("click", \(e\) => \{\n\s+if \(!e\.isTrusted/g)?.length, 1, "only the user's own click");
   assert.doesNotMatch(script, /setInterval/, "no polling");
 });
 

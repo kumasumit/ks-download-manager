@@ -32,8 +32,6 @@
   "err_no_permission": { "message": "Not allowed on this site" },
   "err_unknown": { "message": "Failed" },
   "videoDownload": {"message": "Download video"},
-  "qualityBest": {"message": "Best available"},
-  "qualityAudio": {"message": "Audio only"},
   "videoToggle": {"message": "Show the video button"},
   "err_reload": {"message": "Reload this page"}
 }
