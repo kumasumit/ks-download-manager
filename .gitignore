@@ -70,3 +70,6 @@ shared/src-tauri/binaries/
 
 # ---- Chrome extension build ----
 shared/extension/dist/
+
+# Private list of reference products (never committed)
+references.md

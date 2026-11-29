@@ -1,3 +1,7 @@
+# 2026-11-29
+
+* **Creation**: [Download button on videos from free streaming sites](plan-video-button.md), approved by the owner on 2026-11-29.
+
 # 2026-11-27
 
 * **Update**: a DEV variant that installs next to production (suite rule "DEV and PROD side by side", KS-Suite 482b64c): `tauri.dev.conf.json` (identifier `com.ks.downloadmanager.dev`, "KS Download Manager DEV", DEV icon, own WiX upgrade code, Cargo feature `dev`), its own data folder, socket or pipe, native messaging host and download markers, no update checks; a DEV extension with its own ID (`extension/dev.json`). The release workflow's rehearsal builds the DEV variant, with files named `ks-download-manager-dev-…`. `docs/release.md` section 4.
