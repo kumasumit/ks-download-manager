@@ -19,15 +19,18 @@ Updated 2026-11-29. Production: v0.4.1. Current cycle: [video button](plan-video
 
 YouTube watch page (button 0.3 s after playing, hides when idle, returns on hover, next video without reload), a Short, an embedded player, Vimeo's player, TED, Internet Archive, Twitch address; no button on an unlisted page; popup switch; no measurable idle CPU.
 
-## DEV build a77ed58 (2026-11-29, run 46292177062)
+## DEV build 9b440d8 (2026-11-29, run 46295707756)
 
-Passed, 19 min with cold caches; CI passed. Installed on the owner's Mac as KS Download Manager DEV 0.5.0, with the DEV extension in `~/Desktop/KS-Extension-DEV`. Tested with the installed DEV app: Vimeo (player address) and Dailymotion downloads finished. **YouTube fails** ("Not available"): the pinned yt-dlp 2026.10.26 cannot solve YouTube's current player challenge (yt-dlp issue 18123, fixed in 2026.11.23). The app is right to refuse a lower quality; the pin has to move.
+DEV build and CI passed. Installed on the owner's Mac (app; the DEV extension in `~/Desktop/KS-Extension-DEV` is unchanged since a77ed58). Tested with the installed DEV app and extension in Chrome for Testing: a YouTube watch page, a Short and an embedded player downloaded; on a77ed58, Vimeo (player address) and Dailymotion downloads finished too. Next video without a reload passed with a stand-in app. Full screen is not verified (the test browser cannot enter it).
+
+yt-dlp moved to 2026.11.23 (2026.10.26 cannot read YouTube any more). The update runs only when the user clicks **Update video component**; it was never offered because a crashing challenge solver was reported as a runtime failure (fixed in 9b440d8). Production v0.4.1 and older still carry 2026.10.26.
+
+DEV build time with warm caches: 11 min 17 s (Mac 9 min 15 s, of which ffmpeg 4 min 55 s because the yt-dlp pin had moved; Windows 6 min 15 s). The ffmpeg cache now survives other pins moving (not yet timed).
 
 ## Open
 
-- **Release blocker:** move the yt-dlp pin to 2026.11.23 (awaiting the owner).
 - Release blocker (ks-utility): the shared macOS check reads `Contents/app` and cannot check a Tauri app (a warning in a DEV build).
 - Owner's test, in the owner's own Chrome: full screen; vimeo.com pages (bot check in the test browser); the button on Dailymotion (its player did not load there).
 - Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
-- DEV build time against the 5-minute target.
+- DEV build time against the 5-minute target (see above).
 - DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
