@@ -31,9 +31,17 @@ DEV build time with warm caches: 11 min 17 s (Mac 9 min 15 s, of which ffmpeg 4 
 
 Asked whether the button works in their own Chrome with the DEV extension, including full screen, the owner answered "Yes, it works" (DEV build 9b440d8, macOS). This accepts the DEV build; it is not yet the approval of a production release (an exact commit and platform).
 
+## DEV build e0b0a64 on ks-utility dev (2026-11-30, run 46297864797)
+
+ks-utility pinned at its `dev` commit `da1b867` (release callers at `@dev`) for the macOS release-check fix. DEV build (10 min 49 s; Mac 8 min 50 s, Windows 5 min 42 s) and CI passed; the macOS check now runs, and the only warnings are the expected DEV identity differences. Installed on the owner's Mac; a YouTube watch page, a Short and an embedded player downloaded through it. The DEV extension is unchanged.
+
+Before a production release: move to the ks-utility tag and the callers back to `@main`.
+
+For the owner's short test: this build with the DEV extension in their own Chrome, one YouTube download, and full screen.
+
 ## Open
 
-- **Release blocker (ks-utility, v0.20.0 and its `dev`):** the shared release check (`release-version.mjs`) reads `Contents/app` in a macOS app, which a Tauri app does not have; a warning in a DEV build, an error in a release.
+- **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.
 - Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
 - Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
 - DEV build time against the 5-minute target (see above).
