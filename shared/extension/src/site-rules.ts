@@ -40,6 +40,92 @@ export const YOUTUBE_LINK_PATTERNS = [
   "https://youtu.be/*",
 ];
 
+// ---- The video button: free streaming sites -------------------------------------------
+
+/** The pages the video button runs on, embedded players included (manifest.json lists the
+ * same). Only free sites whose videos the app's yt-dlp reads without signing in. */
+export const VIDEO_MATCHES = [
+  "https://www.youtube.com/*",
+  "https://m.youtube.com/*",
+  "https://youtube.com/*",
+  "https://www.youtube-nocookie.com/embed/*",
+  "https://vimeo.com/*",
+  "https://player.vimeo.com/video/*",
+  "https://www.dailymotion.com/*",
+  "https://geo.dailymotion.com/*",
+  "https://www.ted.com/*",
+  "https://embed.ted.com/*",
+  "https://archive.org/*",
+  "https://www.twitch.tv/*",
+  "https://clips.twitch.tv/*",
+  "https://player.twitch.tv/*",
+];
+
+type PageRule = (u: URL, path: string[]) => string | null;
+
+/** An embed's video ID: eleven characters, but not the two player words of that length. */
+const youtubeEmbed: PageRule = (u, p) =>
+  p[0] === "embed" && p[1] && VIDEO_ID.test(p[1]) && p[1] !== "videoseries" && p[1] !== "live_stream"
+    ? `https://www.youtube.com/watch?v=${p[1]}`
+    : youtubeVideoUrl(u.href);
+
+/** Vimeo's own pages ask yt-dlp to sign in; the public player's address does not. */
+const vimeo = (id: string | undefined, hash: string | null | undefined) =>
+  id && /^\d{5,12}$/.test(id) ? `https://player.vimeo.com/video/${id}${hash && /^[0-9a-f]{6,20}$/.test(hash) ? `?h=${hash}` : ""}` : null;
+
+const dailymotion = (id: string | null | undefined) =>
+  id && /^[A-Za-z0-9]{5,20}$/.test(id) ? `https://www.dailymotion.com/video/${id}` : null;
+
+const ted: PageRule = (_, p) => (p[0] === "talks" && p[1] && /^[A-Za-z0-9_]+$/.test(p[1]) ? `https://www.ted.com/talks/${p[1]}` : null);
+
+const twitchVideo = (id: string | null | undefined) => {
+  const n = id?.replace(/^v/, "");
+  return n && /^\d{5,14}$/.test(n) ? `https://www.twitch.tv/videos/${n}` : null;
+};
+const twitchClip = (slug: string | null | undefined) =>
+  slug && /^[A-Za-z0-9_-]{4,100}$/.test(slug) ? `https://clips.twitch.tv/${slug}` : null;
+
+const PAGES: Record<string, PageRule> = {
+  "youtube.com": youtubeEmbed,
+  "www.youtube.com": youtubeEmbed,
+  "m.youtube.com": youtubeEmbed,
+  "www.youtube-nocookie.com": (_, p) => (p[0] === "embed" ? youtubeEmbed(new URL(`https://www.youtube.com/${p.join("/")}`), p) : null),
+  "vimeo.com": (_, p) => {
+    if (p[0] === "channels") return vimeo(p[2], null);
+    if (p[0] === "groups" && p[2] === "videos") return vimeo(p[3], null);
+    return p.length <= 2 ? vimeo(p[0], p[1]) : null;
+  },
+  "player.vimeo.com": (u, p) => (p[0] === "video" ? vimeo(p[1], u.searchParams.get("h")) : null),
+  "www.dailymotion.com": (_, p) => (p[0] === "video" ? dailymotion(p[1]) : p[0] === "embed" && p[1] === "video" ? dailymotion(p[2]) : null),
+  "geo.dailymotion.com": (u) => dailymotion(u.searchParams.get("video")),
+  "www.ted.com": ted,
+  "embed.ted.com": ted,
+  "archive.org": (_, p) => ((p[0] === "details" || p[0] === "embed") && p[1] ? `https://archive.org/details/${p[1]}` : null),
+  "www.twitch.tv": (_, p) => (p[0] === "videos" ? twitchVideo(p[1]) : p[1] === "clip" ? twitchClip(p[2]) : null),
+  "clips.twitch.tv": (u, p) => twitchClip(p[0] === "embed" ? u.searchParams.get("clip") : p[0]),
+  "player.twitch.tv": (u) => twitchVideo(u.searchParams.get("video")),
+};
+
+/** Dailymotion's own pages play the video in a frame whose address does not name it: that
+ * frame takes it from the tab's address, and only from a dailymotion.com video page. */
+export const isUnnamedPlayer = (href: string) => /^https:\/\/geo\.dailymotion\.com\//.test(href) && videoPageUrl(href) === null;
+
+export const unnamedPlayerVideo = (tabHref: string) => (/^https:\/\/www\.dailymotion\.com\//.test(tabHref) ? videoPageUrl(tabHref) : null);
+
+/** The address to send for the video on this page (or in this embedded player), or null
+ * when the page is not a single video on one of the listed sites. */
+export function videoPageUrl(href: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(href);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  const rule = PAGES[u.hostname.toLowerCase()];
+  return rule ? rule(u, u.pathname.split("/").filter(Boolean)) : null;
+}
+
 // ---- X (x.com, twitter.com) ------------------------------------------------------------
 
 /** Hosts where the image button is built in (no opt-in needed). */

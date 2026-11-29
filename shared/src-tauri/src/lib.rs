@@ -395,9 +395,9 @@ impl handoff::Handler for ExtensionRequests {
                     }
                     handoff::Reply::ok(None)
                 }
-                handoff::Request::Add { kind, url, headers, .. } => {
+                handoff::Request::Add { kind, url, quality, headers, .. } => {
                     let m = self.0.state::<Arc<Manager>>().inner().clone();
-                    m.add_from_extension(kind, &url, headers).await
+                    m.add_from_extension(kind, &url, quality, headers).await
                 }
             }
         })

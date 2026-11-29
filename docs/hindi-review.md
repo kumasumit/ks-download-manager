@@ -159,6 +159,15 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | Control Center | कंट्रोल सेंटर | — | approved |
 | Currency | करेंसी | — | approved |
 | Default (setting) | डिफ़ॉल्ट | — | approved |
+| Equalizer | इक्वलाइज़र | — | approved |
+| Preset | प्रीसेट | — | approved |
+| Effect | इफ़ेक्ट | — | approved |
+| Bass | बेस | — | approved |
+| Dialogue | डायलॉग | — | approved |
+| Music | म्यूज़िक | — | approved |
+| Custom | कस्टम | — | approved |
+| Original (unprocessed audio) | ओरिजिनल | — | approved |
+| Passthrough | पासथ्रू | — | approved |
 
 ## Shared catalogue (ks-utility `lang/common`)
 
@@ -218,6 +227,7 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `common.appUpdate.later` | Later | बाद में |
 | `common.appUpdate.downloading` | Downloading version {version}… | वर्ज़न {version} डाउनलोड हो रहा है… |
 | `common.appUpdate.openedMac` | The disk image is open. Drag {app} into Applications to replace this copy, then open it again. | डिस्क इमेज खुल गई है। इस कॉपी को बदलने के लिए {app} को Applications में खींचें, फिर उसे दोबारा खोलें। |
+| `common.appUpdate.openedMacCloses` | The disk image is open. {app} now closes: drag it into Applications, choose Replace, then open it again. | डिस्क इमेज खुल गई है। {app} अब बंद होगा: इसे Applications में खींचें, Replace चुनें, फिर दोबारा खोलें। |
 | `common.appUpdate.openedWindows` | The installer is starting. The app now closes so it can be replaced. | इंस्टॉलर शुरू हो रहा है। ऐप अब बंद होगा ताकि उसे बदला जा सके। |
 | `common.appUpdate.openedAndroid` | The system installer is open. Follow its steps to update the app. | सिस्टम का इंस्टॉलर खुल गया है। ऐप अपडेट करने के लिए उसके स्टेप पूरे करें। |
 | `common.appUpdate.allowInstall` | To install the update, allow this app to install unknown apps in the system settings, then try again. | अपडेट इंस्टॉल करने के लिए सिस्टम सेटिंग्स में इस ऐप को अनजान ऐप इंस्टॉल करने की इजाज़त दें, फिर से कोशिश करें। |
@@ -473,6 +483,7 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `update.install` | Could not install the update: {detail}. | अपडेट इंस्टॉल नहीं हो पाया: {detail}। |
 | `update.unpack` | Could not unpack the update. | अपडेट खोला नहीं जा सका। |
 | `appUpdate.hash` | Could not check the download. | डाउनलोड की जांच नहीं हो पाई। |
+| `appUpdate.devBuild` | This is a DEV build. It does not look for production versions; install the next DEV build by hand. | यह DEV बिल्ड है। यह प्रोडक्शन वर्ज़न नहीं खोजता; अगला DEV बिल्ड खुद इंस्टॉल करें। |
 | `notice.title` | Before you start | शुरू करने से पहले |
 | `notice.rights` | Download only what you have the right to download. You are responsible for what you download and how you use it. | सिर्फ़ वही डाउनलोड करें जिसे डाउनलोड करने का आपको हक़ है। आप क्या डाउनलोड करते हैं और उसका इस्तेमाल कैसे करते हैं, इसकी ज़िम्मेदारी आपकी है। |
 | `notice.drm` | KS Download Manager does not remove or get around copy protection (DRM). Paid streaming services and videos that need a sign-in are not supported. | KS Download Manager कॉपी प्रोटेक्शन (DRM) को न हटाता है, न उससे बचने का रास्ता निकालता है। पेड स्ट्रीमिंग सेवाएं और लॉगिन वाले वीडियो सपोर्ट नहीं होते। |
@@ -537,3 +548,8 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `err_no_image_url` | No image link | इमेज का लिंक नहीं है |
 | `err_no_permission` | Not allowed on this site | इस साइट पर इजाज़त नहीं है |
 | `err_unknown` | Failed | नहीं हो पाया |
+| `videoDownload` | Download video | वीडियो डाउनलोड करें |
+| `qualityBest` | Best available | उपलब्ध सबसे अच्छी क्वालिटी |
+| `qualityAudio` | Audio only | सिर्फ़ ऑडियो |
+| `videoToggle` | Show the video button | वीडियो बटन दिखाएं |
+| `err_reload` | Reload this page | यह पेज रीलोड करें |

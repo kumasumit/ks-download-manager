@@ -2,8 +2,8 @@
 // accepts requests only from this extension's own content scripts and popup; web pages
 // cannot message it (the manifest has no `externally_connectable`).
 
-import { HOST, type Reply, type ToBackground, browserHeaders, isDangerous, isHttpUrl } from "./messages";
-import { YOUTUBE_LINK_PATTERNS, youtubeVideoUrl } from "./site-rules";
+import { HOST, type Reply, type ToBackground, browserHeaders, contentAdd, isDangerous, isHttpUrl } from "./messages";
+import { VIDEO_MATCHES, YOUTUBE_LINK_PATTERNS, unnamedPlayerVideo, youtubeVideoUrl } from "./site-rules";
 
 async function toApp(message: object): Promise<Reply> {
   try {
@@ -15,10 +15,6 @@ async function toApp(message: object): Promise<Reply> {
   }
 }
 
-function send(kind: "video" | "image" | "file", url: string): Promise<Reply> {
-  return toApp({ type: "add", v: 1, kind, url });
-}
-
 // ---- Requests from our own content scripts and popup -----------------------------------
 
 chrome.runtime.onMessage.addListener((raw, sender, respond) => {
@@ -26,9 +22,12 @@ chrome.runtime.onMessage.addListener((raw, sender, respond) => {
   const m = raw as ToBackground;
   const work = (async (): Promise<unknown> => {
     switch (m?.type) {
-      case "send":
-        if ((m.kind !== "video" && m.kind !== "image") || !isHttpUrl(m.url)) return { ok: false, code: "bad_url" };
-        return send(m.kind, m.url);
+      case "send": {
+        const add = contentAdd(m);
+        return add ? toApp(add) : { ok: false, code: "bad_url" };
+      }
+      case "tabVideo":
+        return { url: unnamedPlayerVideo(sender.tab?.url ?? "") };
       case "ping":
         return toApp({ type: "ping", v: 1 });
       case "setDownloads":
@@ -95,7 +94,18 @@ chrome.runtime.onStartup.addListener(menus);
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== "video-link" || !info.linkUrl) return;
   const url = youtubeVideoUrl(info.linkUrl);
-  if (url) void send("video", url);
+  if (url) void toApp({ type: "add", v: 1, kind: "video", url });
+});
+
+// ---- The video button in tabs already open ----------------------------------------------
+
+// Chrome adds content scripts only to pages loaded afterwards: after installing, updating or
+// reloading the extension, the tabs already open get the button here, without a reload.
+chrome.runtime.onInstalled.addListener(async () => {
+  for (const tab of await chrome.tabs.query({ url: VIDEO_MATCHES })) {
+    if (tab.id === undefined) continue;
+    await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: ["video.js"] }).catch(() => {});
+  }
 });
 
 // ---- Hand browser downloads to the app -----------------------------------------------

@@ -25,7 +25,7 @@ use crate::marker;
 use crate::settings::{self, Settings};
 use crate::open;
 use crate::store::{self, Kind, PlaylistRef, Queue, Record, Status};
-use crate::video::{PlaylistEntry, Tools, VideoError, VideoInfo, VideoProgress};
+use crate::video::{PlaylistEntry, Quality, Tools, VideoError, VideoInfo, VideoProgress};
 
 /// How often progress is sent to the interface (4 times a second).
 pub const TICK: Duration = Duration::from_millis(250);
@@ -746,6 +746,7 @@ impl Manager {
                     added_at,
                     queue: None,
                     playlist: Some(PlaylistRef { id: playlist, title: info.title.clone(), index: e.index }),
+                    quality: None,
                 };
                 inner.next_id += 1;
                 inner.records.push(record.clone());
@@ -820,7 +821,7 @@ impl Manager {
         let url = url.trim();
         let info = match self.lookup_cached(url).await.map_err(|(m, _)| m)? {
             Lookup::File(info) => info,
-            Lookup::Video(video) => return self.add_video(url, name, folder, start, &video),
+            Lookup::Video(video) => return self.add_video(url, name, folder, start, &video, None),
             Lookup::Playlist(_) => return Err(msg!("error.playlist")),
         };
         let folder = files::check_folder(folder)?;
@@ -848,6 +849,7 @@ impl Manager {
                 added_at: now_ms(),
                 queue: None,
                 playlist: None,
+                quality: None,
             };
             inner.next_id += 1;
             inner.records.push(record.clone());
@@ -865,20 +867,32 @@ impl Manager {
     /// its own temp folder, and only when it is done is "title.<real extension>" reserved
     /// and the file renamed into place ([`Manager::complete_video`]). `record.path` holds
     /// the planned name until then.
-    fn add_video(self: &Arc<Self>, url: &str, name: &str, folder: &str, start: bool, video: &VideoInfo) -> Result<Record, Msg> {
+    fn add_video(
+        self: &Arc<Self>,
+        url: &str,
+        name: &str,
+        folder: &str,
+        start: bool,
+        video: &VideoInfo,
+        quality: Option<Quality>,
+    ) -> Result<Record, Msg> {
         let folder = files::check_folder(folder)?;
-        let name = if name.trim().is_empty() { video_name(&video.title, &video.ext) } else { sanitize_file_name(name) };
+        let audio = quality == Some(Quality::Audio);
+        // The sound alone usually ends up as M4A; the finished file's extension replaces it.
+        let ext = if audio { "m4a" } else { video.ext.as_str() };
+        let name = if name.trim().is_empty() { video_name(&video.title, ext) } else { sanitize_file_name(name) };
         let record = {
             let mut inner = self.lock();
             let record = Record {
                 id: inner.next_id,
                 kind: Kind::Video,
                 url: url.to_owned(),
-                category: Category::Video,
+                category: if audio { Category::Audio } else { Category::Video },
                 path: folder.join(&name),
                 name,
                 status: Status::Queued,
-                size: video.size,
+                // The lookup's size is the best quality's: unknown for a chosen one.
+                size: if quality.is_some() { None } else { video.size },
                 received: 0,
                 resumable: true,
                 error: None,
@@ -887,6 +901,7 @@ impl Manager {
                 added_at: now_ms(),
                 queue: None,
                 playlist: None,
+                quality,
             };
             inner.next_id += 1;
             inner.records.push(record.clone());
@@ -908,6 +923,7 @@ impl Manager {
         self: &Arc<Self>,
         kind: crate::handoff::AddKind,
         url: &str,
+        quality: Option<Quality>,
         browser: Option<crate::handoff::BrowserHeaders>,
     ) -> crate::handoff::Reply {
         use crate::handoff::{AddKind, Reply};
@@ -950,12 +966,19 @@ impl Manager {
             return Reply::err("wrong_kind");
         }
         let category = match &found {
+            Lookup::Video(_) if quality == Some(Quality::Audio) => Category::Audio,
             Lookup::Video(_) | Lookup::Playlist(_) => Category::Video,
             Lookup::File(info) => files::category(&name_with_type(&info.file_name, info.content_type.as_deref())),
         };
         let Some(folder) = self.folder_for(category) else {
             return Reply::err("add_failed");
         };
+        if let (Lookup::Video(video), Some(_)) = (&found, quality) {
+            return match self.add_video(url, "", &folder, true, video, quality) {
+                Ok(r) => Reply::ok(Some(r.id)),
+                Err(_) => Reply::err("add_failed"),
+            };
+        }
         let headers = headers.filter(|h| !h.is_empty() && matches!(found, Lookup::File(_)));
         match self.add(url, "", &folder, headers.is_none()).await {
             Ok(r) => {
@@ -1140,7 +1163,7 @@ impl Manager {
         let tools = self.video_tools()?;
         files::check_folder(&record.path.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default())?;
         let temp = self.prepare_video_temp(record)?;
-        let file = tools.download(&record.url, &temp, cancel, progress).await.map_err(|e| match e {
+        let file = tools.download(&record.url, record.quality, &temp, cancel, progress).await.map_err(|e| match e {
             VideoError::Cancelled => RunError::Cancelled,
             e => {
                 let (message, code) = video_message(&e);
@@ -1975,6 +1998,7 @@ mod tests {
             added_at: 0,
             queue: None,
             playlist: None,
+            quality: None,
         }
     }
 
@@ -2676,13 +2700,19 @@ mod tests {
         let tools = Arc::new(Tools::new(&dir, &dir, &dir));
         m.set_video_tools(tools);
         let info = VideoInfo { title: "A".into(), ext: "mp4".into(), size: None, entries: vec![], is_playlist: false };
-        let first = m.add_video("https://v.example/1", "", dir.to_str().unwrap(), false, &info).unwrap();
+        let first = m.add_video("https://v.example/1", "", dir.to_str().unwrap(), false, &info, None).unwrap();
         m.delete(first.id, false).await.unwrap();
-        let second = m.add_video("https://v.example/2", "", dir.to_str().unwrap(), false, &info).unwrap();
+        let second = m.add_video("https://v.example/2", "", dir.to_str().unwrap(), false, &info, None).unwrap();
         assert!(second.id > first.id);
+        // The sound alone, chosen on the video button: an audio row, kept for resuming.
+        let sound = m.add_video("https://v.example/4", "", dir.to_str().unwrap(), false, &info, Some(Quality::Audio)).unwrap();
+        assert_eq!((sound.name.as_str(), sound.category, sound.quality), ("A.m4a", Category::Audio, Some(Quality::Audio)));
+        let saved = serde_json::to_string(&sound).unwrap();
+        assert_eq!(serde_json::from_str::<Record>(&saved).unwrap().quality, Some(Quality::Audio));
+        m.delete(sound.id, false).await.unwrap();
         // Also after a restart.
         let (again, _) = (Manager::new(store::path(&dir.join("data")), Arc::new(Log::default())), ());
-        let third = again.add_video("https://v.example/3", "", dir.to_str().unwrap(), false, &info).unwrap();
+        let third = again.add_video("https://v.example/3", "", dir.to_str().unwrap(), false, &info, None).unwrap();
         assert!(third.id > second.id);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -2834,6 +2864,7 @@ mod tests {
         let dir = temp_dir();
         let in_list = |id: u64, index: u32, group: u64, status: Status| Record {
             playlist: Some(PlaylistRef { id: group, title: "L".into(), index }),
+            quality: None,
             ..video(id, &dir, &format!("{id}.mp4"), status)
         };
         let records = [

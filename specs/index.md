@@ -5,6 +5,7 @@ okf_version: "0.2"
 # Plan
 
 * [Build stages](stages.md) - The nine build stages, what each delivers, and the checks that must pass before a stage is committed.
+* [Progress](progress.md) - The app's checkpoint: the current cycle, what was found, what is verified and what is open.
 * [Per-platform optimization plan](plan-per-platform.md) - Approved plan for making the macOS and Windows builds each the best on its OS, released together under one version.
 * [Download button on videos from free streaming sites](plan-video-button.md) - Approved by the owner on 2026-11-29: a Download button on the playing video on free streaming sites such as YouTube, with the desktop app's interface unchanged.
 

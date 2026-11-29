@@ -12,7 +12,27 @@
   "permissions": ["nativeMessaging", "scripting", "storage", "activeTab", "contextMenus", "downloads", "cookies"],
   "host_permissions": ["https://*/*", "http://*/*"],
   "content_scripts": [
-    { "matches": ["https://www.youtube.com/*"], "js": ["youtube.js"], "run_at": "document_idle" },
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtube.com/*",
+        "https://www.youtube-nocookie.com/embed/*",
+        "https://vimeo.com/*",
+        "https://player.vimeo.com/video/*",
+        "https://www.dailymotion.com/*",
+        "https://geo.dailymotion.com/*",
+        "https://www.ted.com/*",
+        "https://embed.ted.com/*",
+        "https://archive.org/*",
+        "https://www.twitch.tv/*",
+        "https://clips.twitch.tv/*",
+        "https://player.twitch.tv/*"
+      ],
+      "js": ["video.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
     { "matches": ["https://x.com/*", "https://twitter.com/*"], "js": ["hover.js"], "run_at": "document_idle" }
   ]
 }

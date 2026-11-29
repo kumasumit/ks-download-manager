@@ -59,6 +59,15 @@ async function siteSection() {
 }
 void siteSection();
 
+/** The video button on free streaming sites: on unless switched off. */
+async function videoSection() {
+  const box = document.getElementById("video-button") as HTMLInputElement;
+  const { videoButton } = await chrome.storage.local.get("videoButton");
+  box.checked = videoButton !== false;
+  box.addEventListener("change", () => void chrome.storage.local.set({ videoButton: box.checked }));
+}
+void videoSection();
+
 async function downloadsSection() {
   const box = document.getElementById("downloads") as HTMLInputElement;
   const { handOffDownloads, lastHandOff } = await chrome.storage.local.get(["handOffDownloads", "lastHandOff"]);

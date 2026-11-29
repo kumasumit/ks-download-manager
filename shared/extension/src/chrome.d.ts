@@ -59,7 +59,7 @@ declare namespace chrome {
     function registerContentScripts(scripts: RegisteredContentScript[]): Promise<void>;
     function unregisterContentScripts(filter?: { ids?: string[] }): Promise<void>;
     function getRegisteredContentScripts(filter?: { ids?: string[] }): Promise<RegisteredContentScript[]>;
-    function executeScript(injection: { target: { tabId: number }; files: string[] }): Promise<unknown>;
+    function executeScript(injection: { target: { tabId: number; allFrames?: boolean }; files: string[] }): Promise<unknown>;
   }
 
   namespace tabs {
@@ -67,7 +67,7 @@ declare namespace chrome {
       id?: number;
       url?: string;
     }
-    function query(q: { active?: boolean; currentWindow?: boolean }): Promise<Tab[]>;
+    function query(q: { active?: boolean; currentWindow?: boolean; url?: string[] }): Promise<Tab[]>;
     function create(p: { url: string }): Promise<Tab>;
   }
 

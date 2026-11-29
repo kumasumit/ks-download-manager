@@ -16,7 +16,7 @@ const dist = join(here, "dist");
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
-for (const name of ["background", "youtube", "hover", "popup"]) {
+for (const name of ["background", "video", "hover", "popup"]) {
   await build({
     configFile: false,
     logLevel: "warn",

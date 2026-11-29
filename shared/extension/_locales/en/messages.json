@@ -30,5 +30,10 @@
   "err_videoOutdated": { "message": "Update the app's video component" },
   "err_no_image_url": { "message": "No image link" },
   "err_no_permission": { "message": "Not allowed on this site" },
-  "err_unknown": { "message": "Failed" }
+  "err_unknown": { "message": "Failed" },
+  "videoDownload": {"message": "Download video"},
+  "qualityBest": {"message": "Best available"},
+  "qualityAudio": {"message": "Audio only"},
+  "videoToggle": {"message": "Show the video button"},
+  "err_reload": {"message": "Reload this page"}
 }

@@ -78,6 +78,10 @@ pub struct Record {
     /// playlist's title and can be paused and resumed together.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub playlist: Option<PlaylistRef>,
+    /// A video added from the browser's video button with a chosen quality, kept so that
+    /// resuming asks for the same one. `None`: the best available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quality: Option<crate::video::Quality>,
 }
 
 /// Which playlist a download belongs to. The ID comes from the same counter as download
@@ -205,6 +209,7 @@ mod tests {
             added_at: 1_790_000_000_000,
             queue: None,
             playlist: None,
+            quality: None,
         }
     }
 

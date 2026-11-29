@@ -6,6 +6,10 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [0.5.0] - 2026-11-29
 
+### Added
+
+- A **Download video** button on the playing video itself, on YouTube (watch pages, Shorts and embedded players), Vimeo, Dailymotion, TED, Internet Archive and Twitch (past broadcasts and clips), also in full screen. It offers the best available quality, 1080p, 720p, 480p, 360p or audio only. It replaces the button at the bottom of YouTube pages; a switch in the extension's popup hides it. Update the app and the extension together.
+
 ### Changed
 
 - The Mac app is for Apple silicon (M1 and later) only; there is no Intel version any more.

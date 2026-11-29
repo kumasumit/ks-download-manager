@@ -54,6 +54,15 @@ One setting, **Always get the best available quality** (Settings → Downloads),
 - **Pause, delete, quit:** yt-dlp runs in its own process group; stopping sends SIGTERM to the whole group (yt-dlp, ffmpeg, Deno), then SIGKILL after 3 s. Resume runs yt-dlp again on the same folder; it continues its `.part` files and fetches fresh stream addresses. After a restart a video with its hidden folder comes back paused; without it, queued. Delete removes only that download's hidden folder.
 - **Failures:** the last `ERROR:` line decides the message: web page, sign-in needed, a temporary block by the site ("confirm you're not a bot", too many requests: try later or on another network), unavailable, DRM (not supported), live stream (not supported), refused (HTTP 403: blocked in the region, a sign-in, or an old component; the update is offered), or extractor failures (unable to extract, signature or `nsig` failures, "please report this issue"), which say "the video component is out of date" and offer **Update video component**. A typed file name keeps its full text; only a known media extension (`.mp4`, `.mkv`, …) is replaced by the real one. There is no fallback to a lower quality.
 
+## A quality chosen on the video button
+The [extension's video button](extension.md) is the one place a video's quality is chosen (owner's approval, 2026-11-29); the app's own interface keeps one Download action with no quality picker. The choice is saved with the download, so resuming asks for the same one.
+
+| Choice | yt-dlp |
+|---|---|
+| Best available | as above |
+| 1080p, 720p, 480p, 360p | the same, sorted by `res:<height>`: the best at or below that height, or the smallest the site has when all are larger |
+| Audio only | `-f ba/b -S br --extract-audio --audio-format best`: the best audio stream, or the sound copied out of a combined one; not re-encoded; listed under Audio |
+
 ## How a playlist runs (Stage 5, Part 5)
 - **Recognising a playlist:** every lookup runs yt-dlp with `--flat-playlist`, so a playlist link lists its entries at once instead of looking every video up first. A link to one video that also names a playlist (`watch?v=…&list=…`) is that one video (`--no-playlist`, as before); a playlist link (`playlist?list=…`, a channel's Videos tab) opens the picker. A playlist with no available entry says "This playlist has no videos that can be downloaded."
 - **Entries:** position (from 1, counting every listed entry), link (`http`/`https` only), title, duration and the largest thumbnail from the flat list. Unavailable: no title, "[Private video]", "[Deleted video]", "[Unavailable video]", an availability of private, needs sign-in, subscribers or premium only, or an entry that is itself a list (a channel tab, a playlist inside the playlist), which cannot be downloaded as one video. Unavailable entries are shown and never added. An entry that turns out to be unavailable only when it runs fails on its own row; the others go on.
