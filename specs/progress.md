@@ -7,7 +7,7 @@ tags: [plan, progress]
 
 # Progress
 
-Updated 2026-11-29. Production: v0.4.1. Current cycle: [video button](plan-video-button.md), 0.5.0 on `dev`.
+Updated 2026-11-30. Production: v0.4.1. Current cycle: [video button](plan-video-button.md), 0.5.0 on `dev`.
 
 ## Why the owner saw no YouTube button (2026-11-29)
 
@@ -27,10 +27,14 @@ yt-dlp moved to 2026.11.23 (2026.10.26 cannot read YouTube any more). The update
 
 DEV build time with warm caches: 11 min 17 s (Mac 9 min 15 s, of which ffmpeg 4 min 55 s because the yt-dlp pin had moved; Windows 6 min 15 s). The ffmpeg cache now survives other pins moving (not yet timed).
 
+## Owner's DEV test (2026-11-30)
+
+Asked whether the button works in their own Chrome with the DEV extension, including full screen, the owner answered "Yes, it works" (DEV build 9b440d8, macOS). This accepts the DEV build; it is not yet the approval of a production release (an exact commit and platform).
+
 ## Open
 
-- Release blocker (ks-utility): the shared macOS check reads `Contents/app` and cannot check a Tauri app (a warning in a DEV build).
-- Owner's test, in the owner's own Chrome: full screen; vimeo.com pages (bot check in the test browser); the button on Dailymotion (its player did not load there).
+- **Release blocker (ks-utility, v0.20.0 and its `dev`):** the shared release check (`release-version.mjs`) reads `Contents/app` in a macOS app, which a Tauri app does not have; a warning in a DEV build, an error in a release.
+- Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
 - Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
 - DEV build time against the 5-minute target (see above).
 - DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
