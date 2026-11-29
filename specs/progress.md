@@ -19,9 +19,15 @@ Updated 2026-11-29. Production: v0.4.1. Current cycle: [video button](plan-video
 
 YouTube watch page (button 0.3 s after playing, hides when idle, returns on hover, next video without reload), a Short, an embedded player, Vimeo's player, TED, Internet Archive, Twitch address; no button on an unlisted page; popup switch; no measurable idle CPU.
 
+## DEV build a77ed58 (2026-11-29, run 46292177062)
+
+Passed, 19 min with cold caches; CI passed. Installed on the owner's Mac as KS Download Manager DEV 0.5.0, with the DEV extension in `~/Desktop/KS-Extension-DEV`. Tested with the installed DEV app: Vimeo (player address) and Dailymotion downloads finished. **YouTube fails** ("Not available"): the pinned yt-dlp 2026.10.26 cannot solve YouTube's current player challenge (yt-dlp issue 18123, fixed in 2026.11.23). The app is right to refuse a lower quality; the pin has to move.
+
 ## Open
 
-- Owner's test: full screen; vimeo.com pages (bot check in the test browser) and Dailymotion (player did not load there).
+- **Release blocker:** move the yt-dlp pin to 2026.11.23 (awaiting the owner).
+- Release blocker (ks-utility): the shared macOS check reads `Contents/app` and cannot check a Tauri app (a warning in a DEV build).
+- Owner's test, in the owner's own Chrome: full screen; vimeo.com pages (bot check in the test browser); the button on Dailymotion (its player did not load there).
 - Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
 - DEV build time against the 5-minute target.
 - DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
