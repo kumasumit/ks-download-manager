@@ -14,8 +14,8 @@ if [ -n "${KSDM_DEV:-}" ]; then
 else
   ID=com.ks.downloadmanager NAME="KS Download Manager" EXT=ikplfdbdfikcokpegkapjdedlgifmkbe
 fi
-KEY="HKCU\Software\Google\Chrome\NativeMessagingHosts\$ID"
-EDGE_KEY="HKCU\Software\Microsoft\Edge\NativeMessagingHosts\$ID"
+KEY="HKCU\Software\Google\Chrome\NativeMessagingHosts\\$ID"
+EDGE_KEY="HKCU\Software\Microsoft\Edge\NativeMessagingHosts\\$ID"
 LAD=$(cygpath -u "$LOCALAPPDATA")
 DIR="$LAD/$NAME"
 fail() { echo "::error::$*"; exit 1; }
