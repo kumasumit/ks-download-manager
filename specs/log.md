@@ -1,5 +1,6 @@
 # 2026-11-29
 
+* **Update**: [video downloads](video-playlists.md): a crashing challenge solver is reported as an out-of-date component, so the update is offered.
 * **Update**: the yt-dlp pin moved to 2026.11.23 (signature checked), because 2026.10.26 cannot read YouTube any more ([progress](progress.md)).
 * **Update**: the video button: [extension](extension.md) (sites, placement; one click, best available, no quality list: [plan](plan-video-button.md) updated); [progress](progress.md) added.
 * **Update**: macOS is Apple silicon only (suite rule): [video downloads](video-playlists.md) and [UI direction](ui.md), `docs/release.md`; `ks-utility` pin moved to `v0.20.0`.

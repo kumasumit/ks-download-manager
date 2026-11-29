@@ -158,8 +158,8 @@ impl Tools {
         if code != Some(0) {
             return Err(classify(&stderr));
         }
-        if runtime_failed(&stderr) {
-            return Err(VideoError::Runtime);
+        if let Some(e) = runtime_failure(&stderr) {
+            return Err(e);
         }
         parse_info(&stdout)
     }
@@ -233,8 +233,8 @@ impl Tools {
         }
         // yt-dlp carries on with fewer formats when Deno fails; that is a quiet drop in
         // quality, which the spec does not allow.
-        if runtime_failed(&stderr) {
-            return Err(VideoError::Runtime);
+        if let Some(e) = runtime_failure(&stderr) {
+            return Err(e);
         }
         let made = file.lock().unwrap_or_else(|e| e.into_inner()).take();
         match made {
@@ -330,9 +330,19 @@ async fn read_all(r: impl AsyncRead + Unpin) -> String {
 /// Marks a JavaScript-runtime failure kept from anywhere in stderr.
 const RUNTIME_FAILED: &str = "KSDM-RUNTIME-FAILED";
 
-/// True when yt-dlp reported that Deno could not solve a site's challenge.
-fn runtime_failed(stderr: &str) -> bool {
-    stderr.lines().any(|l| l == RUNTIME_FAILED)
+/// Marks the case where Deno ran and the solving script itself crashed.
+const SOLVER_FAILED: &str = "KSDM-SOLVER-FAILED";
+
+/// The failure when yt-dlp reported that a site's challenge was not solved with Deno. A
+/// script that ran and crashed means the site changed and this yt-dlp is out of date (the
+/// update is offered); otherwise Deno itself did not run.
+fn runtime_failure(stderr: &str) -> Option<VideoError> {
+    let has = |mark| stderr.lines().any(|l| l == mark);
+    if has(SOLVER_FAILED) {
+        Some(VideoError::Outdated("n challenge solving failed".into()))
+    } else {
+        has(RUNTIME_FAILED).then_some(VideoError::Runtime)
+    }
 }
 
 /// The last 40 lines of stderr, enough to find yt-dlp's `ERROR:` line, plus a marker line
@@ -341,9 +351,11 @@ async fn last_lines(r: impl AsyncRead + Unpin) -> String {
     let mut lines = BufReader::new(r).lines();
     let mut keep = std::collections::VecDeque::new();
     let mut runtime = false;
+    let mut solver = false;
     while let Ok(Some(line)) = lines.next_line().await {
         if line.starts_with("WARNING:") && line.contains("[jsc]") && line.contains("Error") {
             runtime = true;
+            solver |= line.contains("Uncaught");
         }
         if keep.len() == 40 {
             keep.pop_front();
@@ -352,6 +364,9 @@ async fn last_lines(r: impl AsyncRead + Unpin) -> String {
     }
     if runtime {
         keep.push_back(RUNTIME_FAILED.into());
+    }
+    if solver {
+        keep.push_back(SOLVER_FAILED.into());
     }
     Vec::from(keep).join("\n")
 }
@@ -671,8 +686,11 @@ mod tests {
     async fn a_failing_javascript_runtime_is_noticed() {
         let err = b"[youtube] x: Downloading\nWARNING: [youtube] [jsc] Error solving n challenge request using \"deno\" provider\n[info] x: Downloading 1 format(s)\n";
         let text = last_lines(&err[..]).await;
-        assert!(runtime_failed(&text));
-        assert!(!runtime_failed(&last_lines(&b"WARNING: other\n"[..]).await));
+        assert_eq!(runtime_failure(&text), Some(VideoError::Runtime));
+        assert_eq!(runtime_failure(&last_lines(&b"WARNING: other\n"[..]).await), None);
+        // As seen with an out-of-date yt-dlp: Deno ran, the solver script crashed.
+        let err = b"WARNING: [youtube] [jsc] Error solving n challenge request using \"deno\" provider: Error running deno process (returncode: 1): error: Uncaught (in promise) TypeError: a.addOnDisposeCallback is not a function\n";
+        assert!(matches!(runtime_failure(&last_lines(&err[..]).await), Some(VideoError::Outdated(_))), "offers the update");
     }
 
     #[test]
