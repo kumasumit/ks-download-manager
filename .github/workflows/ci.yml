@@ -48,11 +48,18 @@ jobs:
             shared/src-tauri/target
           key: rust-${{ runner.os }}-${{ matrix.triple }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ matrix.triple }}-
+      # The first part of the key changes with anything that changes how ffmpeg is built, so a
+      # cache restored by it holds a current ffmpeg; the other pinned programs are re-fetched
+      # when their pinned hash differs (sidecars.mjs).
+      - name: Bundled programs' cache key
+        id: sidecars
+        run: echo "build=$( (jq -c '[.ffmpeg, .zlib]' src-tauri/sidecars.json; cat scripts/build-ffmpeg.sh scripts/sidecars.mjs scripts/deno-notices.mjs) | shasum -a 256 | cut -c1-24)" >> "$GITHUB_OUTPUT"
       - name: Cache bundled programs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: shared/src-tauri/binaries
-          key: sidecars-${{ matrix.triple }}-${{ hashFiles('shared/src-tauri/sidecars.json', 'shared/scripts/build-ffmpeg.sh', 'shared/scripts/sidecars.mjs', 'shared/scripts/deno-notices.mjs') }}
+          key: sidecars-${{ matrix.triple }}-${{ steps.sidecars.outputs.build }}-${{ hashFiles('shared/src-tauri/sidecars.json') }}
+          restore-keys: sidecars-${{ matrix.triple }}-${{ steps.sidecars.outputs.build }}-
       - run: npm ci
       - name: Bundled programs (hash-checked; ffmpeg built from source)
         run: node scripts/sidecars.mjs ${{ matrix.triple }}
