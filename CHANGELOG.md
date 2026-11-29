@@ -4,10 +4,11 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
-## [0.4.2] - 2026-11-27
+## [0.5.0] - 2026-11-29
 
 ### Changed
 
+- The Mac app is for Apple silicon (M1 and later) only; there is no Intel version any more.
 - The release notes name the ks-utility version each release is built with.
 - Test builds (DEV builds) now install next to the app as "KS Download Manager DEV", with an orange icon, their own data and their own browser extension, and never touch the installed app.
 

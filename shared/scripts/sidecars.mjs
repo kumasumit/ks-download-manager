@@ -4,7 +4,7 @@
 //
 //   node scripts/sidecars.mjs [target-triple] [--ffmpeg-from <dir>]   (default: this Mac's)
 //
-// Targets: aarch64-apple-darwin, x86_64-apple-darwin (on a Mac), x86_64-pc-windows-msvc
+// Targets: aarch64-apple-darwin (on a Mac; Apple silicon only), x86_64-pc-windows-msvc
 // (on Windows). Windows cannot build ffmpeg itself: it takes the output folder of
 // `scripts/build-ffmpeg.sh <work> windows-x86_64`, cross-built on Linux, with --ffmpeg-from.
 //
@@ -27,12 +27,12 @@ const args = process.argv.slice(2);
 const fromAt = args.indexOf("--ffmpeg-from");
 const ffmpegFrom = fromAt >= 0 ? args.splice(fromAt, 2)[1] : undefined;
 if (fromAt >= 0 && !ffmpegFrom) throw new Error("--ffmpeg-from needs a folder");
-const triple = args[0] ?? (process.arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin");
+const triple = args[0] ?? "aarch64-apple-darwin";
 const windows = triple === "x86_64-pc-windows-msvc";
-if (!windows && !triple.endsWith("apple-darwin")) throw new Error(`${triple}: not a target of this app`);
+if (!windows && triple !== "aarch64-apple-darwin") throw new Error(`${triple}: not a target of this app`);
 if (windows && process.platform !== "win32") throw new Error(`${triple}: run this on Windows`);
 if (windows && !ffmpegFrom) throw new Error(`${triple}: pass --ffmpeg-from <dir> (see the top of this file)`);
-const arch = windows ? "windows-x86_64" : triple.startsWith("aarch64") ? "arm64" : "x86_64";
+const arch = windows ? "windows-x86_64" : "arm64";
 const exe = windows ? ".exe" : "";
 // Zip files: macOS's ditto; Windows' own tar (bsdtar, in System32) reads zip files too. Named
 // by its full path: Git Bash puts GNU tar first in PATH, which cannot read zip files.

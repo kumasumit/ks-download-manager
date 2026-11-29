@@ -28,7 +28,7 @@ Downloads are on the [Releases page](https://github.com/kumasumit/ks-download-ma
 
 ### macOS (11 or later)
 
-1. Download the disk image for your Mac: `…-macos-arm64.dmg` for Apple silicon (M1 and later), `…-macos-x64.dmg` for Intel.
+1. Download the disk image, `…-macos-arm64.dmg`. It is for Apple silicon (M1 and later) only; versions up to 0.4.1 also had an Intel one.
 2. Open it and drag **KS Download Manager** to **Applications**. Open the app from Applications, not from the disk image (from the disk image it cannot register with Chrome or Edge).
 3. If the release notes say the build is **not signed with an Apple Developer ID**, macOS refuses the first open ("cannot be opened" or "damaged"). Try to open it once, then open **System Settings → Privacy & Security**, choose **Open Anyway** next to the message about KS Download Manager, and confirm. Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/KS Download Manager.app"`.
 

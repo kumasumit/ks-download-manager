@@ -6,8 +6,8 @@
 // --dev: the notes of a DEV build (a rehearsal): its files are named ks-download-manager-dev-…
 // and install next to the production app.
 //
-// The macOS signing (developer-id or ad-hoc) is read from the signing-macos-<arch>.txt files
-// the mac build jobs leave in the artifacts; both builds must have been signed the same way.
+// The macOS signing (developer-id or ad-hoc) is read from the signing-macos-arm64.txt file the
+// mac build job leaves in the artifacts. The publish workflow adds the ks-utility version.
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,8 +18,6 @@ const SIGNER = "kumasumit/ks-utility/.github/workflows/tauri-app-release-publish
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** The pinned ffmpeg source: version, official URL and SHA-256 (src-tauri/sidecars.json). */
 export const FFMPEG = JSON.parse(readFileSync(join(ROOT, "src-tauri/sidecars.json"), "utf8")).ffmpeg;
-/** The ks-utility version this build uses: the tag its pin in package.json names. */
-export const KS_UTILITY = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies["ks-utility"].split("#").pop();
 
 /** The body of "## <version> …" in a Keep a Changelog file, or throws. */
 export function changelogSection(text, version) {
@@ -51,8 +49,7 @@ export function notes(changelog, version, platform, mac, { dev = false } = {}) {
   out += `${changelogSection(changelog, headingOf(version, platform))}\n\n## Downloads\n\n`;
   if (has("mac")) {
     out += `### macOS 11 or later\n\n`;
-    out += `- Apple silicon (M1 and later): \`${name}-v${version}-macos-arm64.dmg\`\n`;
-    out += `- Intel: \`${name}-v${version}-macos-x64.dmg\`\n\n`;
+    out += `- Apple silicon (M1 and later; there is no Intel build): \`${name}-v${version}-macos-arm64.dmg\`\n\n`;
     out += `Open the disk image and drag **KS Download Manager** to **Applications**.\n\n`;
     if (mac === "developer-id") {
       out += `The app is signed with a Developer ID and notarised by Apple.\n\n`;
@@ -65,7 +62,7 @@ export function notes(changelog, version, platform, mac, { dev = false } = {}) {
     }
   }
   if (has("windows")) {
-    out += `### Windows 10 and 11 (beta, untested by hand)\n\n`;
+    out += `### Windows 10 and 11: Beta (not yet tested by hand)\n\n`;
     out += `- \`${name}-v${version}-windows-x64-setup-beta.exe\` (installs for the current user, no administrator rights)\n\n`;
     out += `The installer is not code-signed. Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.\n\n`;
   }
@@ -78,18 +75,15 @@ export function notes(changelog, version, platform, mac, { dev = false } = {}) {
   if (has("mac") || has("windows")) {
     out += `The bundled ffmpeg and ffprobe are LGPL-2.1-or-later, built from ffmpeg ${FFMPEG.version}. Its exact source is attached as \`${FFMPEG.source.split("/").pop()}\` (from ${FFMPEG.source}, SHA-256 \`${FFMPEG.sha256}\`). The build details are in the app's \`licenses\` folder (\`ffmpeg-SOURCE.txt\`).\n\n`;
   }
-  out += `Built with [ks-utility](https://github.com/kumasumit/ks-utility) ${KS_UTILITY}.\n\n`;
   out += `The app looks for a new version once a day (a switch in Settings turns this off). Every version is published at https://github.com/${REPO}/releases.\n`;
   return out;
 }
 
-/** The macOS signing recorded by the mac build jobs (signing-macos-<arch>.txt under `dir`). */
+/** The macOS signing recorded by the mac build job (signing-macos-arm64.txt under `dir`). */
 export function macSigning(dir) {
-  const found = readdirSync(dir, { recursive: true }).map(String).filter((f) => /(^|[\\/])signing-macos-(arm64|x64)\.txt$/.test(f));
-  const modes = new Set(found.map((f) => readFileSync(join(dir, f), "utf8").trim()));
-  if (found.length !== 2) throw new Error(`expected signing-macos-arm64.txt and signing-macos-x64.txt, found: ${found.join(", ") || "none"}`);
-  if (modes.size !== 1) throw new Error(`the two macOS builds were signed differently (${[...modes].join(", ")})`);
-  return [...modes][0];
+  const found = readdirSync(dir, { recursive: true }).map(String).filter((f) => /(^|[\\/])signing-macos-arm64\.txt$/.test(f));
+  if (found.length !== 1) throw new Error(`expected one signing-macos-arm64.txt, found: ${found.join(", ") || "none"}`);
+  return readFileSync(join(dir, found[0]), "utf8").trim();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

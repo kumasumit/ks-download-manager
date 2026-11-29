@@ -1,5 +1,6 @@
 # 2026-11-29
 
+* **Update**: macOS is Apple silicon only (suite rule): [video downloads](video-playlists.md) and [UI direction](ui.md), `docs/release.md`; `ks-utility` pin moved to `v0.20.0`.
 * **Creation**: [Download button on videos from free streaming sites](plan-video-button.md), approved by the owner on 2026-11-29.
 
 # 2026-11-27

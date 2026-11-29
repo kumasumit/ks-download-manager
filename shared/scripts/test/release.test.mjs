@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEV_EXTENSION_ID, EXTENSION_ID, extensionId } from "../extension-id.mjs";
-import { changelogSection, headingOf, macSigning, notes, FFMPEG, KS_UTILITY } from "../release-notes.mjs";
+import { changelogSection, headingOf, macSigning, notes, FFMPEG } from "../release-notes.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -49,9 +49,11 @@ test("the notes match how the files were signed", () => {
     assert.match(n, /gh attestation verify <file> -R kumasumit\/ks-download-manager --signer-workflow kumasumit\/ks-utility\/\.github\/workflows\/tauri-app-release-publish\.yml/);
     assert.ok(n.includes(`built from ffmpeg ${FFMPEG.version}. Its exact source is attached as \`ffmpeg-${FFMPEG.version}.tar.xz\` (from ${FFMPEG.source}, SHA-256 \`${FFMPEG.sha256}\`)`));
   }
-  // Every release names the ks-utility version it was built with (the suite's release cycle).
-  assert.match(KS_UTILITY, /^v\d+\.\d+\.\d+$/);
-  for (const n of [adhoc, signed]) assert.ok(n.includes(`Built with [ks-utility](https://github.com/kumasumit/ks-utility) ${KS_UTILITY}.`));
+  // Apple silicon only; Windows is labelled Beta (the suite's release cycle).
+  for (const n of [adhoc, signed]) {
+    assert.doesNotMatch(n, /macos-x64/);
+    assert.match(n, /Windows 10 and 11: Beta/);
+  }
   // The real changelog has the section for the first release.
   assert.ok(changelogSection(readFileSync(join(root, "..", "CHANGELOG.md"), "utf8"), "0.1.2").length > 0);
 });
@@ -76,15 +78,12 @@ test("a platform release has its own changelog heading and only its own files", 
   assert.doesNotMatch(ext, /\.dmg|\.exe|ffmpeg/);
 });
 
-test("the macOS signing is read from both build jobs' files, and must agree", () => {
+test("the macOS signing is read from the build job's file", () => {
   const dir = mkdtempSync(join(tmpdir(), "ksdm-notes-"));
   try {
-    mkdirSync(join(dir, "mac-arm64")); mkdirSync(join(dir, "mac-x64"));
+    assert.throws(() => macSigning(dir), /expected one signing-macos-arm64\.txt/);
+    mkdirSync(join(dir, "mac-arm64"));
     writeFileSync(join(dir, "mac-arm64", "signing-macos-arm64.txt"), "ad-hoc\n");
-    assert.throws(() => macSigning(dir), /expected signing-macos-arm64\.txt and signing-macos-x64\.txt/);
-    writeFileSync(join(dir, "mac-x64", "signing-macos-x64.txt"), "developer-id\n");
-    assert.throws(() => macSigning(dir), /signed differently/);
-    writeFileSync(join(dir, "mac-x64", "signing-macos-x64.txt"), "ad-hoc\n");
     assert.equal(macSigning(dir), "ad-hoc");
   } finally {
     rmSync(dir, { recursive: true });

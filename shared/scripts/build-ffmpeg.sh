@@ -2,9 +2,9 @@
 # Builds the LGPL ffmpeg + ffprobe that the app bundles (specs/video-playlists.md,
 # "Bundled programs").
 #
-#   scripts/build-ffmpeg.sh <work dir> <arm64|x86_64|windows-x86_64>
+#   scripts/build-ffmpeg.sh <work dir> <arm64|windows-x86_64>
 #
-# arm64 and x86_64 build for macOS, on a Mac. windows-x86_64 cross-builds for Windows on
+# arm64 builds for macOS, on a Mac (Apple silicon only). windows-x86_64 cross-builds for Windows on
 # Linux with the mingw-w64 toolchain and nasm (Ubuntu: apt install mingw-w64 nasm).
 #
 # The source tarballs (ffmpeg, and zlib for Windows) are pinned by version and SHA-256 in
@@ -18,7 +18,7 @@
 set -eu
 
 WORK=${1:?work dir}
-TARGET=${2:?arm64, x86_64 or windows-x86_64}
+TARGET=${2:?arm64 or windows-x86_64}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PINS="$HERE/src-tauri/sidecars.json"
 pin() { node -e 'const p=require(process.argv[1]); console.log(p[process.argv[2]][process.argv[3]])' "$PINS" "$1" "$2"; }
@@ -45,18 +45,14 @@ COMMON="--disable-autodetect --enable-zlib \
   --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe"
 
 case "$TARGET" in
-  arm64 | x86_64)
+  arm64)
     ARCH=$TARGET
-    EXTRA=""
-    if [ "$ARCH" != "$(uname -m)" ]; then EXTRA="--enable-cross-compile"; fi
-    # No assembler is installed by default on macOS for x86 (nasm); C fallbacks are used.
-    if [ "$ARCH" = "x86_64" ]; then EXTRA="$EXTRA --disable-x86asm"; fi
     cd "$SRC"
     # shellcheck disable=SC2086
     ./configure \
       --arch="$ARCH" --target-os=darwin --cc="clang -arch $ARCH" \
       --extra-cflags="-mmacosx-version-min=11.0" --extra-ldflags="-mmacosx-version-min=11.0" \
-      --enable-securetransport $COMMON $EXTRA >/dev/null
+      --enable-securetransport $COMMON >/dev/null
     EXE=""
     STRIP="strip -x"
     ;;
