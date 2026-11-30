@@ -48,7 +48,7 @@ concurrency:
 
 jobs:
   check:
-    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@dev
+    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@main
     permissions:
       contents: read
     with:
@@ -426,7 +426,7 @@ jobs:
   publish:
     needs: [check, plan, ffmpeg-source, mac, extension, ffmpeg-windows, windows]
     if: ${{ !cancelled() && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml@dev
+    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml@main
     permissions:
       contents: write
       id-token: write
