@@ -1931,7 +1931,12 @@ fn image_type(b: &[u8]) -> Option<&'static str> {
 }
 
 fn video_name(title: &str, ext: &str) -> String {
-    let title = sanitize_file_name(title);
+    // Characters no file name may hold ("|" is common in titles) become a space, not "_".
+    let words: Vec<&str> = title
+        .split(|c: char| c.is_whitespace() || c.is_control() || r#"/\:*?"<>|"#.contains(c))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let title = sanitize_file_name(&words.join(" "));
     let ext = if ext.is_empty() { "mp4" } else { ext };
     format!("{title}.{ext}")
 }
@@ -2827,7 +2832,10 @@ mod tests {
 
     #[test]
     fn video_names_are_safe() {
-        assert_eq!(video_name("a/b: c?", "mkv"), "a_b_ c_.mkv");
+        assert_eq!(video_name("a/b: c?", "mkv"), "a b c.mkv");
+        assert_eq!(video_name("Song - Full | Stree 2| A,B", "mkv"), "Song - Full Stree 2 A,B.mkv");
+        // An underscore the title really has stays.
+        assert_eq!(video_name("snake_case <tips>", "mp4"), "snake_case tips.mp4");
         assert_eq!(video_name("x", ""), "x.mp4");
         assert_eq!(without_media_extension("Title.mp4"), "Title");
         assert_eq!(without_media_extension("Mr. Smith"), "Mr. Smith", "a dot is not always an extension");

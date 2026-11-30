@@ -1,5 +1,6 @@
 # 2026-11-30
 
+* **Update**: [video downloads](video-playlists.md): a suggested video name uses a space, not "_", for characters a file name cannot hold (owner's request).
 * **Update**: [quality list plan](plan-video-quality.md) Q6 and criteria, and [video downloads](video-playlists.md), "Best available quality": no setting.
 * **Update**: [progress](progress.md): the quality list is built; how sizes are estimated, what is verified and Q6 open.
 * **Creation**: [Quality list and Add dialog for the video button](plan-video-quality.md), approved by the owner on 2026-11-30; pointers in [video button plan](plan-video-button.md), [video downloads](video-playlists.md), [extension](extension.md) and `docs/decisions-stage5.md`.

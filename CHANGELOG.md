@@ -12,6 +12,7 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ### Changed
 
+- Suggested video file names no longer put "_" where the title has a character file names cannot hold (such as "|" or ":"); a space is used.
 - Every video added in the app has the quality menu, and **Download video with KS Download Manager** (right-click) now opens the **Add download** window instead of starting at once.
 - Updated the video component (yt-dlp 2026.11.23): YouTube downloads work again after a change on YouTube.
 - When a site change breaks the video component, the app and the extension now say it is out of date and offer the update, instead of reporting that its JavaScript runtime did not run.
