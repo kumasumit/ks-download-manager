@@ -40,7 +40,7 @@ The design must be our own: our own UI and icons, and no code, assets, screensho
 - **Toolbar:** a single row of large, labelled actions. Actions that do not apply to the current selection are disabled, not hidden.
 - **Clear all:** removes every download from the list after a confirmation dialog, stopping any still in progress. Files already saved on disk are kept. Disabled when the list is empty.
 - **Sidebar:** All / Unfinished / Finished, then categories by file type (Video, Audio, Images, Other), then queues. Selecting an entry filters the list.
-- **Download list:** a sortable table. Columns: Name, Size, Status (with an inline progress bar), Speed, Time left, Date added. Double-click opens a finished file; right-click gives Open, Open folder, Resume, Pause, Move to queue, Copy link, Delete (and Resume playlist, Pause playlist on a playlist's entry). A playlist's entries are grouped under a heading row (see Playlists below).
+- **Download list:** a sortable table. Columns: Name, Size, Status (with an inline progress bar), Speed, Time left, Date added. Double-click opens a finished file; right-click gives Open, Open folder, Resume, Pause, Move to queue, Copy link, Delete (and Resume playlist, Pause playlist on a playlist's entry). A playlist's entries are grouped under a heading row (see Playlists below). Quality badge and column: [plan-quality-badge.md](plan-quality-badge.md) (owner, 2026-11-30).
 - **Status bar:** active count, total speed, finished count.
 
 ## Dialogs
