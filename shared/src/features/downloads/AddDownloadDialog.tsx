@@ -16,7 +16,7 @@ import { api, message } from "./api";
 import { formatBytes } from "./format";
 import { allAvailable } from "./playlist";
 import { PlaylistPicker } from "./PlaylistPicker";
-import { BEST, heightLabel, startingQuality, type Quality } from "./quality";
+import { BEST, distinct, offeredLabel, startingQuality, type Quality } from "./quality";
 import type { Category, ProbeView } from "./types";
 
 const qualityText = (label: string, size: number | null) =>
@@ -25,8 +25,9 @@ const qualityText = (label: string, size: number | null) =>
 /** "Best available · 1080p, about 1.2 GB" */
 function bestText(probe: ProbeView): string {
   const best = t("add.qualityBest");
-  const label = probe.bestHeight === null ? best : `${best} · ${heightLabel(probe.bestHeight)}`;
-  const size = probe.bestHeight === null ? probe.size : (probe.qualities.find((q: Quality) => q.height === probe.bestHeight)?.size ?? null);
+  const top = probe.qualities.find((q: Quality) => q.height === probe.bestHeight);
+  const label = top ? `${best} · ${offeredLabel(top)}` : best;
+  const size = top ? (top.size ?? null) : probe.size;
   return qualityText(label, size);
 }
 
@@ -128,7 +129,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
           if (probeFor.current !== u) return;
           setProbe(p);
           setName(p.name);
-          setQuality(startingQuality(initialHeight, p.qualities));
+          setQuality(startingQuality(initialHeight, distinct(p.qualities)));
           setTicked(p.playlist ? allAvailable(p.playlist.entries) : new Set());
           setProbing(false);
         },
@@ -214,9 +215,9 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
                     onChange={(e) => setQuality(Number(e.target.value))}
                   >
                     <option value={BEST}>{bestText(probe)}</option>
-                    {probe.qualities.map((q) => (
+                    {distinct(probe.qualities).map((q) => (
                       <option key={q.height} value={q.height}>
-                        {qualityText(heightLabel(q.height), q.size)}
+                        {qualityText(offeredLabel(q), q.size)}
                       </option>
                     ))}
                   </select>

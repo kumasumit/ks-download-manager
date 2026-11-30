@@ -8,7 +8,7 @@ export interface VideoChoices {
   best?: number | null;
   bestSize?: number | null;
   /** Highest first. */
-  qualities: { height: number; size?: number | null }[];
+  qualities: { height: number; width?: number | null; size?: number | null }[];
 }
 
 export interface Entry {
@@ -24,12 +24,18 @@ export interface Words {
 }
 
 /** Best available first, then each height the site offers. */
-export function entries(v: VideoChoices, words: Words, label: (height: number) => string, bytes: (n: number) => string): Entry[] {
+export function entries(
+  v: VideoChoices,
+  words: Words,
+  label: (q: VideoChoices["qualities"][number]) => string,
+  bytes: (n: number) => string,
+): Entry[] {
   const line = (name: string, size: number | null | undefined) => (size ? words.sized(name, bytes(size)) : words.noSize(name));
-  const best = v.best ? `${words.best} · ${label(v.best)}` : words.best;
+  const top = v.qualities.find((q) => q.height === v.best);
+  const best = top ? `${words.best} · ${label(top)}` : words.best;
   return [
     { height: 0, text: line(best, v.bestSize) },
-    ...v.qualities.map((q) => ({ height: q.height, text: line(label(q.height), q.size) })),
+    ...v.qualities.map((q) => ({ height: q.height, text: line(label(q), q.size) })),
   ];
 }
 

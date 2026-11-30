@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { BEST, codecName, heightLabel, pictureLines, qualityLabel, startingQuality } from "../../src/features/downloads/quality.ts";
+import { BEST, codecName, distinct, offeredLabel, pictureLines, qualityLabel, startingQuality } from "../../src/features/downloads/quality.ts";
 import { compareValues } from "../../src/features/downloads/order.ts";
 
-test("heights are labelled, 2160 as 4K", () => {
-  assert.deepEqual([2160, 1440, 1080, 360].map(heightLabel), ["4K (2160p)", "1440p", "1080p", "360p"]);
+test("the list and the menu name a quality as the badge does, portrait ones too", () => {
+  assert.equal(offeredLabel({ width: 1080, height: 1920 }), "1080p");
+  assert.equal(offeredLabel({ width: 3840, height: 2160 }), "4K (2160p)");
+  assert.equal(offeredLabel({ width: 3840, height: 1608 }), "4K (2160p)");
+  assert.equal(offeredLabel({ height: 720 }), "720p");
+  assert.equal(offeredLabel({ width: null, height: 360 }), "360p");
+  // A Short's formats: the download still filters on the real height; one entry per name.
+  const short = [[1080, 1920], [720, 1280], [608, 1080], [480, 854]].map(([width, height]) => ({ width, height }));
+  assert.deepEqual(distinct(short).map((q) => [offeredLabel(q), q.height]), [["1080p", 1920], ["720p", 1280], ["480p", 1080]]);
 });
 
 test("the menu starts at the asked height only when the video offers it", () => {

@@ -108,7 +108,7 @@ const words = { best: "Best available", sized: (q: string, s: string) => `${q}, 
 test("the list has the best available first, then each height with its size", () => {
   const video = { title: "T", best: 1080, bestSize: 900, qualities: [{ height: 1080, size: 900 }, { height: 720, size: null }] };
   assert.deepEqual(
-    entries(video, words, (h) => `${h}p`, (n) => `${n} B`),
+    entries(video, words, (q) => `${q.height}p`, (n) => `${n} B`),
     [
       { height: 0, text: "Best available · 1080p, about 900 B" },
       { height: 1080, text: "1080p, about 900 B" },

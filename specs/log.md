@@ -1,5 +1,6 @@
 # 2026-11-30
 
+* **Update**: [progress](progress.md): quality names in the list and menu follow the badge's rule.
 * **Update**: [progress](progress.md): the final DEV build d7854b8 is installed and checked.
 * **Update**: [progress](progress.md): quality badge and column built; DEV build times with the faster compile setting.
 * **Creation**: [Quality badge and column](plan-quality-badge.md), approved by the owner for 0.5.0; pointers in [UI direction](ui.md) and [video downloads](video-playlists.md).

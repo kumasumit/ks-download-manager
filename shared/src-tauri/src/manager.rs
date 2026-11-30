@@ -3078,7 +3078,7 @@ mod tests {
             title: "A clip".into(),
             ext: "mkv".into(),
             size: Some(900),
-            qualities: vec![Quality { height: 1080, size: Some(900) }, Quality { height: 720, size: Some(500) }],
+            qualities: vec![Quality { height: 1080, width: Some(1920), size: Some(900) }, Quality { height: 720, width: None, size: Some(500) }],
             best_height: Some(1080),
             entries: vec![],
             is_playlist: false,
@@ -3180,7 +3180,7 @@ mod tests {
     }
 
     fn two_heights(h: u32) -> VideoInfo {
-        VideoInfo { qualities: vec![Quality { height: h, size: None }], ..two_qualities() }
+        VideoInfo { qualities: vec![Quality { height: h, width: None, size: None }], ..two_qualities() }
     }
 
     /// QB1, QB2: each finished video is read once; a missing file gets nothing.

@@ -414,7 +414,11 @@ pub struct VideoInfo {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Quality {
+    /// The format's height, which the download filters on.
     pub height: u32,
+    /// Its width, when the site says: the label names the picture, portrait ones too.
+    #[serde(default)]
+    pub width: Option<u32>,
     #[serde(default)]
     pub size: Option<u64>,
 }
@@ -465,7 +469,8 @@ fn qualities(v: &serde_json::Value, duration: Option<f64>) -> Vec<Quality> {
             Some(a) => size_of(a).map(|a| video + a),
             None => Some(video),
         });
-        found.push(Quality { height, size: size.map(|s| s as u64) });
+        let width = f.get("width").and_then(|w| w.as_u64()).and_then(|w| u32::try_from(w).ok()).filter(|w| *w > 0);
+        found.push(Quality { height, width, size: size.map(|s| s as u64) });
     }
     found.sort_by_key(|q| std::cmp::Reverse(q.height));
     found
@@ -842,6 +847,16 @@ mod tests {
         assert_eq!(a[..2], ["-f", "bv*[height<=720]+ba/b[height<=720]"]);
         assert_eq!(a[3], "res,fps,br");
         assert_eq!(tools().format_args(None)[1], "bv*+ba/b");
+    }
+
+    #[test]
+    fn a_portrait_format_keeps_its_real_height_and_its_width() {
+        let json = r#"{"title":"T","ext":"mkv","height":1920,"width":1080,"formats":[
+            {"format_id":"v","vcodec":"vp9","acodec":"none","width":1080,"height":1920,"filesize":10}]}"#;
+        let info = parse_info(json).unwrap();
+        // The download filters on 1920; the interface names it from 1080 x 1920.
+        assert_eq!(info.qualities, [Quality { height: 1920, width: Some(1080), size: Some(10) }]);
+        assert_eq!(info.best_height, Some(1920));
     }
 
     #[test]

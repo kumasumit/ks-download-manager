@@ -5,7 +5,7 @@
 // do nothing between events: no polling.
 
 import { formatBytes } from "ks-utility";
-import { heightLabel } from "../../src/features/downloads/quality";
+import { distinct, offeredLabel } from "../../src/features/downloads/quality";
 import { type Reply, replyText } from "./messages";
 import { isUnnamedPlayer, videoPageUrl } from "./site-rules";
 import { type VideoChoices, entries, moveTo } from "./video-list";
@@ -254,7 +254,7 @@ function start() {
       const video: VideoChoices | undefined = r?.ok ? r.video : undefined;
       // An app too old to answer the question says nothing about a video.
       if (!video) return sorry(url, r?.ok ? { ok: false, code: "bad_request" } : r);
-      fill(row("title", video.title), ...entries(video, words, heightLabel, bytes).map((q) => item(q.text, () => send(url, q.height))));
+      fill(row("title", video.title), ...entries({ ...video, qualities: distinct(video.qualities) }, words, offeredLabel, bytes).map((q) => item(q.text, () => send(url, q.height))));
     });
   }
 

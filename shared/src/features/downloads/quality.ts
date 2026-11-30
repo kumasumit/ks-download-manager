@@ -1,14 +1,14 @@
 /** The quality menu's heights (specs/plan-video-quality.md, Q1 and Q4). */
 export interface Quality {
+  /** yt-dlp's height of the format, which the download filters on. */
   height: number;
+  width?: number | null;
   /** Estimated bytes of that video with its audio; unknown when the site gives no size. */
   size: number | null;
 }
 
 /** The value of "Best available" in the menu and in the extension's message. */
 export const BEST = 0;
-
-export const heightLabel = (height: number): string => (height === 2160 ? "4K (2160p)" : `${height}p`);
 
 /** The menu's starting choice: the height asked for when the video offers it, else best. */
 export function startingQuality(asked: number | null | undefined, offered: Quality[]): number {
@@ -42,6 +42,20 @@ const CODECS: Record<string, string> = {
   h264: "H.264", hevc: "H.265/HEVC", vp9: "VP9", vp8: "VP8", av1: "AV1", mpeg4: "MPEG-4", mpeg2video: "MPEG-2",
   aac: "AAC", opus: "Opus", mp3: "MP3", flac: "FLAC", vorbis: "Vorbis", ac3: "AC-3", eac3: "E-AC-3",
 };
+
+/** A quality's name in the list and the menu: the same rule as the badge (QB3), so a
+ * 1080 x 1920 Short is "1080p" everywhere; 4K says its lines too. Without a width the
+ * height names it. */
+export function offeredLabel(q: { height: number; width?: number | null }): string {
+  const label = qualityLabel({ width: q.width || (q.height * 16) / 9, height: q.height, video: "" });
+  return label === "4K" ? "4K (2160p)" : label;
+}
+
+/** One entry per name, the highest picture first (two formats can carry one name). */
+export function distinct<T extends { height: number; width?: number | null }>(qualities: T[]): T[] {
+  const seen = new Set<string>();
+  return qualities.filter((q) => !seen.has(offeredLabel(q)) && !!seen.add(offeredLabel(q)));
+}
 
 /** A short readable codec name; ffprobe's own for any other. */
 export const codecName = (c: string): string => CODECS[c] ?? c;
