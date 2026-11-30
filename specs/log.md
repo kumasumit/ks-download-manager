@@ -1,5 +1,6 @@
 # 2026-11-30
 
+* **Update**: [progress](progress.md): version 0.5.0 released.
 * **Update**: [progress](progress.md): the Add dialog no longer closes on an outside click.
 * **Update**: `ks-utility` pin moved to `v0.21.0`, release callers back at `@main`; [progress](progress.md).
 * **Update**: [progress](progress.md): DEV candidate 7050be8 installed; the release waits for a ks-utility tag.

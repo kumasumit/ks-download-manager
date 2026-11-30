@@ -7,7 +7,7 @@ tags: [plan, progress]
 
 # Progress
 
-Updated 2026-11-30. Production: v0.4.1. Current cycle: [video button](plan-video-button.md) with the [quality list](plan-video-quality.md), 0.5.0 on `dev`.
+Updated 2026-11-30. Production: **v0.5.0** (all platforms, Windows Beta). The [video button](plan-video-button.md), [quality list](plan-video-quality.md) and [quality badge](plan-quality-badge.md) cycle is released.
 
 ## Why the owner saw no YouTube button (2026-11-29)
 
@@ -65,14 +65,15 @@ For the owner's final test: typing a new name and choosing another folder in the
 
 The orchestrator's test of bfe2025 found the dialog closing after a keystroke in **File name**. Traced in a local build: the test tool's background typing is followed by a synthetic click outside the window (at -1, -33), and any outside click closed the dialog (a real one too). Now outside clicks and focus moves are ignored; Close, Esc and Download close it. A link given to the dialog is looked up without the 400 ms typing pause. New test `npm run test:dialog` (real Chrome, stand-in app; in CI on both systems; fails without the fix). In the fixed local build: typing and a click outside kept the dialog, a typed name and folder were used, Esc closed it.
 
+## Release 0.5.0 (2026-11-30)
+
+The owner approved commit `4ab2d7a` for all platforms, Windows as Beta ("All, Windows Beta"); recorded in pull request 3. `main` fast-forwarded to it, CI passed, tag `v0.5.0` (run 46358158132): every build and the shared Tauri verification passed on its first real release run; the owner approved publishing in the `production` environment. Published 05:34 UTC, marked latest: Apple silicon disk image, Windows Beta installer, Chrome extension, ffmpeg source, `SHA256SUMS` (matching the files' digests).
+
 ## Open
 
-- **Owner's test of d7854b8** (2026-11-30): "add window tests work too", with the request to release the final `dev`. Not yet the approval of an exact commit and platforms.
-- **DEV candidate 7050be8** (run 46346162574, release and CI passed; installed, extension folder updated): a Short's list reads 1080p downwards with the installed app. the video's list and the Add dialog's menu name a quality by the badge's rule (QB3, orchestrator 2026-11-30), so a Short reads 1080p everywhere; the download still filters on the format's real height. Where two formats get one name (a Short's 608 × 1080 and 480 × 854 are both 480p) only the higher one is listed. The owner's re-check: a Short's list.
-- A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
-- ks-utility `v0.21.0` (at `da1b867`, approved by the owner 2026-11-30) is pinned by tag and the release callers are back at `@main`. A real release run of the Tauri verification is still untried, and `release.yml` has no `production-commit` input for a production rehearsal.
-- **Release:** waits for the owner's approval of the exact commit and platforms.
-- Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
-- Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
-- DEV build time against the 5-minute target (see above).
-- DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
+- The owner installs 0.5.0 (the production app on their Mac was 0.1.3) and loads the new extension.
+- Not verified: the button on vimeo.com and Dailymotion watch pages; full screen on the released commit (confirmed by the owner on an earlier DEV build).
+- Windows: the owner's hands-on test on a real Windows machine (Windows stays Beta until then).
+- One Dailymotion test download started during testing without a click by the tester; a second request waited in the dialog. Not reproduced.
+- Release notes: an empty bullet and the Windows Beta line twice (ks-utility's default and ours).
+- DEV file names do not carry ks-utility's `-dev+<commit>` version yet; `release.yml` has no `production-commit` input for a production rehearsal.
