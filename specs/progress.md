@@ -63,3 +63,9 @@ DEV builds now compile without link-time optimisation. Warm run 46341841221: Mac
 - Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
 - DEV build time against the 5-minute target (see above).
 - DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
+
+## Final DEV build d7854b8 (2026-11-30, run 46342906306)
+
+Release (7 min 1 s; Mac 2 min 48 s, Windows 4 min 52 s) and CI passed. Installed on the owner's Mac (the DEV extension is unchanged since 8788979). In the installed app: the two videos downloaded earlier got their quality after the first start (240p, 4K); a Short picked from the video's list opened the Add dialog and downloaded, showing 1080p (1080 × 1920) as badge, column and details line; the Quality column sorted both ways.
+
+For the owner's final test: typing a new name and choosing another folder in the Add dialog, full screen, and their own Chrome.
