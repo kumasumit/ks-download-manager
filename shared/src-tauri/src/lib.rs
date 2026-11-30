@@ -28,7 +28,7 @@ use std::sync::Arc;
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager as _, RunEvent, State, Theme, WindowEvent};
 
-use manager::{Active, Events, Manager, Pick, ProbeView, Tick};
+use manager::{AddRequest, Active, Events, Manager, Pick, ProbeView, Tick};
 use files::Category;
 use settings::Settings;
 use store::{Queue, Record};
@@ -90,8 +90,21 @@ async fn probe_url(m: Downloads<'_>, url: String) -> Result<ProbeView, msg::Msg>
 }
 
 #[tauri::command]
-async fn add_download(m: Downloads<'_>, url: String, name: String, folder: String, start: bool) -> Result<Record, msg::Msg> {
-    m.inner().add(&url, &name, &folder, start).await
+async fn add_download(
+    m: Downloads<'_>,
+    url: String,
+    name: String,
+    folder: String,
+    start: bool,
+    height: Option<u32>,
+) -> Result<Record, msg::Msg> {
+    m.inner().add(&url, &name, &folder, start, height).await
+}
+
+/// The Add dialog the extension asked for, if one is waiting.
+#[tauri::command]
+fn take_add_request(m: Downloads<'_>) -> Option<AddRequest> {
+    m.take_add_request()
 }
 
 #[tauri::command]
@@ -375,6 +388,14 @@ fn confirm_quit(app: &AppHandle) -> bool {
     true
 }
 
+fn bring_forward(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 /// Answers requests from the Chrome extension's native host (src/handoff.rs).
 struct ExtensionRequests(AppHandle);
 
@@ -388,16 +409,22 @@ impl handoff::Handler for ExtensionRequests {
                     r
                 }
                 handoff::Request::Show { .. } => {
-                    if let Some(w) = self.0.get_webview_window("main") {
-                        let _ = w.unminimize();
-                        let _ = w.show();
-                        let _ = w.set_focus();
-                    }
+                    bring_forward(&self.0);
                     handoff::Reply::ok(None)
                 }
-                handoff::Request::Add { kind, url, headers, .. } => {
+                handoff::Request::VideoLookup { url, .. } => {
                     let m = self.0.state::<Arc<Manager>>().inner().clone();
-                    m.add_from_extension(kind, &url, headers).await
+                    m.video_lookup(&url).await
+                }
+                handoff::Request::Add { kind, url, headers, height, .. } => {
+                    let m = self.0.state::<Arc<Manager>>().inner().clone();
+                    let reply = m.add_from_extension(kind, &url, headers, height).await;
+                    // A video waits in the Add dialog: the window comes to the front.
+                    if kind == handoff::AddKind::Video && reply.ok {
+                        let _ = self.0.emit("add:requested", ());
+                        bring_forward(&self.0);
+                    }
+                    reply
                 }
             }
         })
@@ -572,6 +599,7 @@ pub fn run() {
             default_folder,
             probe_url,
             add_download,
+            take_add_request,
             add_playlist,
             resume_playlist,
             pause_playlist,

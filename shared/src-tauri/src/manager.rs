@@ -25,7 +25,7 @@ use crate::marker;
 use crate::settings::{self, Settings};
 use crate::open;
 use crate::store::{self, Kind, PlaylistRef, Queue, Record, Status};
-use crate::video::{PlaylistEntry, Tools, VideoError, VideoInfo, VideoProgress};
+use crate::video::{Quality, PlaylistEntry, Tools, VideoError, VideoInfo, VideoProgress};
 
 /// How often progress is sent to the interface (4 times a second).
 pub const TICK: Duration = Duration::from_millis(250);
@@ -104,6 +104,18 @@ pub struct ProbeView {
     /// Set when the link is a playlist: the picker shows these entries.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playlist: Option<PlaylistView>,
+    /// A single video's qualities, highest first, and the height "best available" gives.
+    pub qualities: Vec<Quality>,
+    pub best_height: Option<u32>,
+}
+
+/// A video link the extension asked the Add dialog to open with.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddRequest {
+    pub url: String,
+    /// The height picked in the list on the video; `None` for the best available.
+    pub height: Option<u32>,
 }
 
 /// A playlist for the picker. Thumbnails are fetched one by one through
@@ -194,6 +206,25 @@ enum Source {
     Video(VideoProgress),
 }
 
+/// Looked-up videos or playlists, by link: [`PLAYLISTS_KEPT`] at most, for
+/// [`PLAYLIST_FRESH`].
+type Kept = Mutex<HashMap<String, (Instant, VideoInfo)>>;
+
+fn keep(cache: &Kept, url: &str, info: VideoInfo) {
+    let mut kept = cache.lock().unwrap_or_else(|e| e.into_inner());
+    kept.retain(|_, (at, _)| at.elapsed() < PLAYLIST_FRESH);
+    while kept.len() >= PLAYLISTS_KEPT {
+        let Some(oldest) = kept.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone()) else { break };
+        kept.remove(&oldest);
+    }
+    kept.insert(url.to_owned(), (Instant::now(), info));
+}
+
+fn kept(cache: &Kept, url: &str) -> Option<VideoInfo> {
+    let kept = cache.lock().unwrap_or_else(|e| e.into_inner());
+    kept.get(url).filter(|(at, _)| at.elapsed() < PLAYLIST_FRESH).map(|(_, i)| i.clone())
+}
+
 /// What a link turned out to be when it was looked up.
 #[derive(Clone)]
 enum Lookup {
@@ -251,6 +282,10 @@ pub struct Manager {
     leftovers: Mutex<Option<Vec<leftovers::Found>>>,
     /// Playlists looked up for the picker, by link.
     playlists: Mutex<HashMap<String, (Instant, VideoInfo)>>,
+    /// Single videos looked up, by link, so their qualities show again at once.
+    videos: Mutex<HashMap<String, (Instant, VideoInfo)>>,
+    /// The Add dialog the extension asked for, until the interface takes it.
+    add_request: Mutex<Option<AddRequest>>,
     /// One client for every thumbnail (no redirects, 15 s per request), and a limit on
     /// how many run at once.
     thumbnails: Option<engine::SmallClient>,
@@ -285,6 +320,7 @@ pub fn video_message(e: &VideoError) -> (Msg, Option<&'static str>) {
         VideoError::Unavailable => (msg!("video.unavailable"), None),
         VideoError::Drm => (msg!("video.drm"), None),
         VideoError::Live => (msg!("video.live"), None),
+        VideoError::QualityGone => (msg!("video.qualityGone"), None),
         VideoError::Runtime => (msg!("video.runtime"), None),
         VideoError::Timeout => (msg!("video.timeout"), None),
         VideoError::Start(e) => (msg!("video.start", detail = e), Some(VIDEO_OUTDATED)),
@@ -390,6 +426,8 @@ impl Manager {
             leftovers: Mutex::new(None),
             failures: std::sync::atomic::AtomicU64::new(0),
             playlists: Mutex::new(HashMap::new()),
+            videos: Mutex::new(HashMap::new()),
+            add_request: Mutex::new(None),
             thumbnails: engine::SmallClient::new(THUMBNAIL_TIMEOUT).ok(),
             thumbnail_slots: tokio::sync::Semaphore::new(THUMBNAILS_AT_ONCE),
             restored: AtomicBool::new(false),
@@ -427,6 +465,8 @@ impl Manager {
             tools.set_prefer_mp4(new.prefer_mp4);
             tools.set_rate_limit(new.speed_limit);
         }
+        // The sizes depend on the format choice.
+        self.videos.lock().unwrap_or_else(|e| e.into_inner()).clear();
         *self.settings.lock().unwrap_or_else(|e| e.into_inner()) = new.clone();
         self.schedule();
         Ok(new)
@@ -577,6 +617,9 @@ impl Manager {
     }
 
     async fn lookup_cached(&self, url: &str) -> Result<Lookup, (Msg, Option<&'static str>)> {
+        if let Some(video) = self.kept_video(url) {
+            return Ok(Lookup::Video(video));
+        }
         let fresh = self.probes().get(url).map(|(_, p)| p.clone());
         if let Some(p) = fresh {
             return Ok(p);
@@ -619,7 +662,10 @@ impl Manager {
         let tools = self.video_tools().map_err(|m| (m, None))?;
         match tools.info(url, false).await {
             Ok(info) if info.is_playlist => Ok(Lookup::Playlist(info)),
-            Ok(info) => Ok(Lookup::Video(info)),
+            Ok(info) => {
+                keep(&self.videos, url, info.clone());
+                Ok(Lookup::Video(info))
+            }
             Err(e) => Err(video_message(&e)),
         }
     }
@@ -628,12 +674,25 @@ impl Manager {
     /// be paused.
     pub async fn probe(&self, url: &str) -> Result<ProbeView, Msg> {
         let url = url.trim();
-        let found = self.lookup(url).await.map_err(|(m, _)| m)?;
+        // A video already looked up (for the list on the video) is shown at once.
+        let found = match self.kept_video(url) {
+            Some(video) => Lookup::Video(video),
+            None => self.lookup(url).await.map_err(|(m, _)| m)?,
+        };
         self.probes().insert(url.to_owned(), (Instant::now(), found.clone()));
         Ok(match found {
             Lookup::File(info) => {
                 let name = sanitize_file_name(&name_with_type(&info.file_name, info.content_type.as_deref()));
-                ProbeView { kind: Kind::File, category: files::category(&name), name, size: info.size, resumable: info.resumable(), playlist: None }
+                ProbeView {
+                    kind: Kind::File,
+                    category: files::category(&name),
+                    name,
+                    size: info.size,
+                    resumable: info.resumable(),
+                    playlist: None,
+                    qualities: Vec::new(),
+                    best_height: None,
+                }
             }
             Lookup::Video(info) => ProbeView {
                 kind: Kind::Video,
@@ -642,6 +701,8 @@ impl Manager {
                 resumable: true,
                 category: Category::Video,
                 playlist: None,
+                qualities: info.qualities,
+                best_height: info.best_height,
             },
             Lookup::Playlist(info) => {
                 if !info.entries.iter().any(|e| !e.unavailable) {
@@ -656,24 +717,35 @@ impl Manager {
                     resumable: true,
                     category: Category::Video,
                     playlist: Some(view),
+                    qualities: Vec::new(),
+                    best_height: None,
                 }
             }
         })
     }
 
     fn keep_playlist(&self, url: &str, info: VideoInfo) {
-        let mut kept = self.playlists.lock().unwrap_or_else(|e| e.into_inner());
-        kept.retain(|_, (at, _)| at.elapsed() < PLAYLIST_FRESH);
-        while kept.len() >= PLAYLISTS_KEPT {
-            let Some(oldest) = kept.iter().min_by_key(|(_, (at, _))| *at).map(|(k, _)| k.clone()) else { break };
-            kept.remove(&oldest);
-        }
-        kept.insert(url.to_owned(), (Instant::now(), info));
+        keep(&self.playlists, url, info);
     }
 
     fn kept_playlist(&self, url: &str) -> Option<VideoInfo> {
-        let kept = self.playlists.lock().unwrap_or_else(|e| e.into_inner());
-        kept.get(url).filter(|(at, _)| at.elapsed() < PLAYLIST_FRESH).map(|(_, i)| i.clone())
+        kept(&self.playlists, url)
+    }
+
+    fn kept_video(&self, url: &str) -> Option<VideoInfo> {
+        kept(&self.videos, url)
+    }
+
+    /// A single video's information: kept for 30 minutes, else looked up with yt-dlp.
+    async fn video_info(&self, url: &str) -> Result<VideoInfo, String> {
+        if let Some(video) = self.kept_video(url) {
+            return Ok(video);
+        }
+        match self.lookup_video(url).await {
+            Ok(Lookup::Video(video)) => Ok(video),
+            Ok(_) => Err("playlist".into()),
+            Err((message, _)) => Err(message.0.code().to_owned()),
+        }
     }
 
     /// The thumbnail of a playlist entry the picker shows, fetched through Rust so the
@@ -746,6 +818,7 @@ impl Manager {
                     added_at,
                     queue: None,
                     playlist: Some(PlaylistRef { id: playlist, title: info.title.clone(), index: e.index }),
+                    height: None,
                 };
                 inner.next_id += 1;
                 inner.records.push(record.clone());
@@ -816,11 +889,13 @@ impl Manager {
     /// Adds a download to the list, reserving a file name that does not exist yet in
     /// `folder` ("name (1).ext" and so on). `start` is "Download now"; otherwise it waits
     /// in the list until resumed.
-    pub async fn add(self: &Arc<Self>, url: &str, name: &str, folder: &str, start: bool) -> Result<Record, Msg> {
+    /// `height`: a video at that quality only, which its lookup must offer.
+    pub async fn add(self: &Arc<Self>, url: &str, name: &str, folder: &str, start: bool, height: Option<u32>) -> Result<Record, Msg> {
         let url = url.trim();
         let info = match self.lookup_cached(url).await.map_err(|(m, _)| m)? {
+            Lookup::File(_) if height.is_some() => return Err(msg!("video.qualityGone")),
             Lookup::File(info) => info,
-            Lookup::Video(video) => return self.add_video(url, name, folder, start, &video),
+            Lookup::Video(video) => return self.add_video(url, name, folder, start, &video, height),
             Lookup::Playlist(_) => return Err(msg!("error.playlist")),
         };
         let folder = files::check_folder(folder)?;
@@ -848,6 +923,7 @@ impl Manager {
                 added_at: now_ms(),
                 queue: None,
                 playlist: None,
+                height: None,
             };
             inner.next_id += 1;
             inner.records.push(record.clone());
@@ -865,7 +941,20 @@ impl Manager {
     /// its own temp folder, and only when it is done is "title.<real extension>" reserved
     /// and the file renamed into place ([`Manager::complete_video`]). `record.path` holds
     /// the planned name until then.
-    fn add_video(self: &Arc<Self>, url: &str, name: &str, folder: &str, start: bool, video: &VideoInfo) -> Result<Record, Msg> {
+    fn add_video(
+        self: &Arc<Self>,
+        url: &str,
+        name: &str,
+        folder: &str,
+        start: bool,
+        video: &VideoInfo,
+        height: Option<u32>,
+    ) -> Result<Record, Msg> {
+        let size = match height {
+            // Only a height the site offered for this video.
+            Some(h) => video.qualities.iter().find(|q| q.height == h).ok_or_else(|| msg!("video.qualityGone"))?.size,
+            None => video.size,
+        };
         let folder = files::check_folder(folder)?;
         let name = if name.trim().is_empty() { video_name(&video.title, &video.ext) } else { sanitize_file_name(name) };
         let record = {
@@ -878,7 +967,7 @@ impl Manager {
                 path: folder.join(&name),
                 name,
                 status: Status::Queued,
-                size: video.size,
+                size,
                 received: 0,
                 resumable: true,
                 error: None,
@@ -887,6 +976,7 @@ impl Manager {
                 added_at: now_ms(),
                 queue: None,
                 playlist: None,
+                height,
             };
             inner.next_id += 1;
             inner.records.push(record.clone());
@@ -900,6 +990,48 @@ impl Manager {
         Ok(self.lock().records.iter().find(|r| r.id == record.id).cloned().unwrap_or(record))
     }
 
+    /// The title and qualities of a video page, for the extension's list. Nothing is added.
+    pub async fn video_lookup(&self, url: &str) -> crate::handoff::Reply {
+        use crate::handoff::{Reply, VideoChoices};
+        match self.video_info(url.trim()).await {
+            Err(code) => Reply::err(&code),
+            Ok(video) => {
+                let best_size = video.best_height.and_then(|h| video.qualities.iter().find(|q| q.height == h)).map_or(video.size, |q| q.size);
+                let mut reply = Reply::ok(None);
+                reply.video = Some(Box::new(VideoChoices {
+                    title: video.title.chars().take(300).collect(),
+                    best: video.best_height,
+                    best_size,
+                    qualities: video.qualities.into_iter().take(40).collect(),
+                }));
+                reply
+            }
+        }
+    }
+
+    /// A video from the extension: nothing is downloaded; the Add dialog is asked for. A
+    /// picked height must be one the lookup of this link returns (looked up again when the
+    /// kept answer has gone). 0, or none, is the best available.
+    async fn request_add(&self, url: &str, height: Option<u32>) -> crate::handoff::Reply {
+        use crate::handoff::Reply;
+        let url = url.trim();
+        let height = height.filter(|h| *h > 0);
+        if let Some(h) = height {
+            match self.video_info(url).await {
+                Err(code) => return Reply::err(&code),
+                Ok(video) if !video.qualities.iter().any(|q| q.height == h) => return Reply::err("video.qualityGone"),
+                Ok(_) => {}
+            }
+        }
+        *self.add_request.lock().unwrap_or_else(|e| e.into_inner()) = Some(AddRequest { url: url.to_owned(), height });
+        Reply::ok(None)
+    }
+
+    /// The Add dialog asked for, once.
+    pub fn take_add_request(&self) -> Option<AddRequest> {
+        self.add_request.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+
     /// A download handed over by the Chrome extension. The link is checked against what
     /// the extension said it is: an image must be an image file, a browser download must be
     /// a file (not a page), a video must be a video page. Started at once (or waits its
@@ -909,9 +1041,14 @@ impl Manager {
         kind: crate::handoff::AddKind,
         url: &str,
         browser: Option<crate::handoff::BrowserHeaders>,
+        height: Option<u32>,
     ) -> crate::handoff::Reply {
         use crate::handoff::{AddKind, Reply};
         let url = url.trim();
+        // A video is never started from here: the user confirms it in the Add dialog.
+        if kind == AddKind::Video {
+            return self.request_add(url, height).await;
+        }
         let headers = browser.map(|b| engine::RequestHeaders {
             cookie: b.cookie.filter(|c| !c.is_empty()),
             cookie_host: url_host(url),
@@ -957,7 +1094,7 @@ impl Manager {
             return Reply::err("add_failed");
         };
         let headers = headers.filter(|h| !h.is_empty() && matches!(found, Lookup::File(_)));
-        match self.add(url, "", &folder, headers.is_none()).await {
+        match self.add(url, "", &folder, headers.is_none(), None).await {
             Ok(r) => {
                 // Added without starting, so the headers are there before the first request.
                 if let Some(h) = headers {
@@ -1140,7 +1277,7 @@ impl Manager {
         let tools = self.video_tools()?;
         files::check_folder(&record.path.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default())?;
         let temp = self.prepare_video_temp(record)?;
-        let file = tools.download(&record.url, &temp, cancel, progress).await.map_err(|e| match e {
+        let file = tools.download(&record.url, &temp, record.height, cancel, progress).await.map_err(|e| match e {
             VideoError::Cancelled => RunError::Cancelled,
             e => {
                 let (message, code) = video_message(&e);
@@ -1975,6 +2112,7 @@ mod tests {
             added_at: 0,
             queue: None,
             playlist: None,
+            height: None,
         }
     }
 
@@ -2526,7 +2664,7 @@ mod tests {
         let view = m.probe(&url).await.unwrap();
         assert_eq!(view.kind, Kind::Video);
         println!("probe: {view:?}");
-        let r = m.add(&url, "", dir.to_str().unwrap(), true).await.unwrap();
+        let r = m.add(&url, "", dir.to_str().unwrap(), true, None).await.unwrap();
         // Pause shortly after it starts, then resume.
         tokio::time::sleep(Duration::from_millis(2500)).await;
         m.pause(r.id).unwrap();
@@ -2565,7 +2703,7 @@ mod tests {
         let view = m.probe(&url).await.unwrap();
         println!("probe: {view:?}");
         assert!(view.resumable, "the test file must allow resuming");
-        let r = m.add(&url, "", dir.to_str().unwrap(), true).await.unwrap();
+        let r = m.add(&url, "", dir.to_str().unwrap(), true, None).await.unwrap();
         tokio::time::sleep(Duration::from_secs(2)).await;
         m.pause(r.id).unwrap();
         while m.active().running > 0 {
@@ -2675,14 +2813,14 @@ mod tests {
         let (m, _) = manager(&dir, &[]);
         let tools = Arc::new(Tools::new(&dir, &dir, &dir));
         m.set_video_tools(tools);
-        let info = VideoInfo { title: "A".into(), ext: "mp4".into(), size: None, entries: vec![], is_playlist: false };
-        let first = m.add_video("https://v.example/1", "", dir.to_str().unwrap(), false, &info).unwrap();
+        let info = VideoInfo { title: "A".into(), ext: "mp4".into(), size: None, entries: vec![], is_playlist: false, qualities: vec![], best_height: None };
+        let first = m.add_video("https://v.example/1", "", dir.to_str().unwrap(), false, &info, None).unwrap();
         m.delete(first.id, false).await.unwrap();
-        let second = m.add_video("https://v.example/2", "", dir.to_str().unwrap(), false, &info).unwrap();
+        let second = m.add_video("https://v.example/2", "", dir.to_str().unwrap(), false, &info, None).unwrap();
         assert!(second.id > first.id);
         // Also after a restart.
         let (again, _) = (Manager::new(store::path(&dir.join("data")), Arc::new(Log::default())), ());
-        let third = again.add_video("https://v.example/3", "", dir.to_str().unwrap(), false, &info).unwrap();
+        let third = again.add_video("https://v.example/3", "", dir.to_str().unwrap(), false, &info, None).unwrap();
         assert!(third.id > second.id);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -2771,7 +2909,7 @@ mod tests {
     }
 
     fn playlist(title: &str, entries: Vec<PlaylistEntry>) -> VideoInfo {
-        VideoInfo { title: title.into(), ext: String::new(), size: None, entries, is_playlist: true }
+        VideoInfo { title: title.into(), ext: String::new(), size: None, entries, is_playlist: true, qualities: vec![], best_height: None }
     }
 
     fn pick(index: u32) -> Pick {
@@ -2834,6 +2972,7 @@ mod tests {
         let dir = temp_dir();
         let in_list = |id: u64, index: u32, group: u64, status: Status| Record {
             playlist: Some(PlaylistRef { id: group, title: "L".into(), index }),
+            height: None,
             ..video(id, &dir, &format!("{id}.mp4"), status)
         };
         let records = [
@@ -2868,5 +3007,117 @@ mod tests {
         assert_eq!(image_type(b"<svg onload=x>"), None, "SVG and anything else is refused");
         let view = PlaylistView::new(&playlist("L", vec![entry(1, "A", false), entry(2, "B", true)]));
         assert!(view.entries[0].has_thumbnail && view.entries[1].unavailable);
+    }
+
+    const WATCH: &str = "https://www.youtube.com/watch?v=abc";
+
+    fn two_qualities() -> VideoInfo {
+        VideoInfo {
+            title: "A clip".into(),
+            ext: "mkv".into(),
+            size: Some(900),
+            qualities: vec![Quality { height: 1080, size: Some(900) }, Quality { height: 720, size: Some(500) }],
+            best_height: Some(1080),
+            entries: vec![],
+            is_playlist: false,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_extension_gets_a_videos_qualities_from_the_kept_lookup() {
+        let dir = temp_dir();
+        let (m, _) = manager(&dir, &[]);
+        keep(&m.videos, WATCH, two_qualities());
+        let reply = m.video_lookup(WATCH).await;
+        assert!(reply.ok);
+        let video = reply.video.unwrap();
+        assert_eq!((video.title.as_str(), video.best, video.best_size), ("A clip", Some(1080), Some(900)));
+        assert_eq!(video.qualities, two_qualities().qualities);
+        assert!(m.list().is_empty());
+        // The Add dialog shows the same lookup at once.
+        let view = m.probe(WATCH).await.unwrap();
+        assert_eq!((view.qualities.len(), view.best_height), (2, Some(1080)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_video_from_the_extension_only_asks_for_the_add_dialog() {
+        use crate::handoff::AddKind;
+        let dir = temp_dir();
+        let (m, _) = manager(&dir, &[]);
+        keep(&m.videos, WATCH, two_qualities());
+        for (sent, asked) in [(Some(720), Some(720)), (Some(0), None), (None, None)] {
+            assert!(m.add_from_extension(AddKind::Video, WATCH, None, sent).await.ok);
+            assert_eq!(m.take_add_request(), Some(AddRequest { url: WATCH.into(), height: asked }));
+            assert_eq!(m.take_add_request(), None, "taken once");
+        }
+        // A height the lookup did not return is refused.
+        let refused = m.add_from_extension(AddKind::Video, WATCH, None, Some(2160)).await;
+        assert_eq!((refused.ok, refused.code.as_deref()), (false, Some("video.qualityGone")));
+        assert_eq!(m.take_add_request(), None);
+        assert!(m.list().is_empty(), "nothing is added until the dialog's Download");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_chosen_height_is_added_with_its_size_and_only_when_offered() {
+        let dir = temp_dir();
+        let (m, _) = manager(&dir, &[]);
+        let folder = dir.to_str().unwrap();
+        keep(&m.videos, WATCH, two_qualities());
+        let err = m.add(WATCH, "", folder, false, Some(480)).await.unwrap_err();
+        assert_eq!(err.code(), "video.qualityGone");
+        assert!(m.list().is_empty());
+        let r = m.add(WATCH, "My name", folder, false, Some(720)).await.unwrap();
+        assert_eq!((r.height, r.size, r.name.as_str()), (Some(720), Some(500), "My name"));
+        // Kept over a restart.
+        let saved = store::load(&store::path(&dir.join("data")));
+        assert_eq!(saved[0].height, Some(720));
+        let best = m.add(WATCH, "", folder, false, None).await.unwrap();
+        assert_eq!((best.height, best.size), (None, Some(900)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A real video at a chosen height: the file has that height and about the listed
+    /// size; a height the site does not offer fails instead of giving a lower one.
+    /// `cargo test real_chosen_height -- --ignored --nocapture` (the bundled programs, as
+    /// for `real_video`; `KSDM_VIDEO_URL` overrides the link).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[ignore = "downloads from a video site"]
+    async fn real_chosen_height() {
+        let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/debug");
+        let dir = temp_dir();
+        let (m, _) = manager(&dir, &[]);
+        m.set_video_tools(Arc::new(Tools::new(&bin, &bin, &dir.join("data"))));
+        let url = std::env::var("KSDM_VIDEO_URL").unwrap_or_else(|_| "https://www.youtube.com/watch?v=aqz-KE-bpKQ".into());
+        let started = Instant::now();
+        let choices = m.video_lookup(&url).await.video.expect("lookup");
+        println!("lookup in {:?}: {choices:?}", started.elapsed());
+        let pick = *choices.qualities.iter().find(|q| q.height <= 480).expect("a small quality");
+        let finish = async |r: Record| {
+            let deadline = Instant::now() + Duration::from_secs(300);
+            while matches!(get(&m, r.id).status, Status::Queued | Status::Downloading) && Instant::now() < deadline {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            get(&m, r.id)
+        };
+        let done = finish(m.add(&url, "", dir.to_str().unwrap(), true, Some(pick.height)).await.unwrap()).await;
+        assert_eq!(done.status, Status::Finished, "{:?}", done.error);
+        println!("picked {pick:?}, got {} bytes at {}", done.received, done.path.display());
+        let out = std::process::Command::new(bin.join("ffmpeg")).arg("-i").arg(&done.path).output().unwrap();
+        let streams = String::from_utf8_lossy(&out.stderr);
+        println!("{}", streams.lines().filter(|l| l.contains("Video:")).collect::<Vec<_>>().join("\n"));
+        // A height that is not offered: nothing lower is taken.
+        let gone = m.add_video(&url, "gone", dir.to_str().unwrap(), false, &two_heights(pick.height + 1), Some(pick.height + 1)).unwrap();
+        m.resume(gone.id).unwrap();
+        let gone = finish(gone).await;
+        println!("gone: {:?} {:?}", gone.status, gone.error);
+        assert_eq!(gone.status, Status::Failed);
+        assert_eq!(gone.error.as_ref().map(|e| e.code()), Some("video.qualityGone"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn two_heights(h: u32) -> VideoInfo {
+        VideoInfo { qualities: vec![Quality { height: h, size: None }], ..two_qualities() }
     }
 }

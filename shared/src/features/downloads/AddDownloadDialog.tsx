@@ -16,7 +16,19 @@ import { api, message } from "./api";
 import { formatBytes } from "./format";
 import { allAvailable } from "./playlist";
 import { PlaylistPicker } from "./PlaylistPicker";
+import { BEST, heightLabel, startingQuality, type Quality } from "./quality";
 import type { Category, ProbeView } from "./types";
+
+const qualityText = (label: string, size: number | null) =>
+  size === null ? t("add.qualityNoSize", { quality: label }) : t("add.qualitySized", { quality: label, size: formatBytes(size) });
+
+/** "Best available · 1080p, about 1.2 GB" */
+function bestText(probe: ProbeView): string {
+  const best = t("add.qualityBest");
+  const label = probe.bestHeight === null ? best : `${best} · ${heightLabel(probe.bestHeight)}`;
+  const size = probe.bestHeight === null ? probe.size : (probe.qualities.find((q: Quality) => q.height === probe.bestHeight)?.size ?? null);
+  return qualityText(label, size);
+}
 
 const categoryLabel = (c: Category) => t(`category.${c}`);
 
@@ -35,9 +47,11 @@ interface Props {
   onAdded: (id: number) => void;
   /** A link to start with (dropped on the window); the clipboard is not read then. */
   initialUrl?: string | null;
+  /** The quality picked on the video, when the extension asked for this dialog. */
+  initialHeight?: number | null;
 }
 
-export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: Props) {
+export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, initialHeight }: Props) {
   const [url, setUrl] = useState("");
   const [probe, setProbe] = useState<ProbeView | null>(null);
   const [probing, setProbing] = useState(false);
@@ -50,6 +64,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: P
   /** Playlist links: the ticked entries (by position) and the number prefix. */
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [numbered, setNumbered] = useState(true);
+  /** A single video's chosen height; BEST for the best available. */
+  const [quality, setQuality] = useState(BEST);
   const probeFor = useRef("");
   const urlInput = useRef<HTMLInputElement>(null);
 
@@ -112,6 +128,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: P
           if (probeFor.current !== u) return;
           setProbe(p);
           setName(p.name);
+          setQuality(startingQuality(initialHeight, p.qualities));
           setTicked(p.playlist ? allAvailable(p.playlist.entries) : new Set());
           setProbing(false);
         },
@@ -123,7 +140,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: P
       );
     }, 400);
     return () => clearTimeout(timer);
-  }, [url]);
+  }, [url, initialHeight]);
 
   const add = async (start: boolean) => {
     setBusy(true);
@@ -133,7 +150,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: P
         const picks = probe.playlist.entries.filter((e) => ticked.has(e.index)).map((e) => ({ index: e.index, url: e.url }));
         await api.addPlaylist(url.trim(), folder, picks, numbered, true);
       } else {
-        const r = await api.add(url.trim(), name, folder, start);
+        const r = await api.add(url.trim(), name, folder, start, quality === BEST ? null : quality);
         onAdded(r.id);
       }
       onOpenChange(false);
@@ -148,6 +165,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: P
   const ready =
     probe !== null && (playlist ? ticked.size > 0 : name.trim() !== "") && folder.trim() !== "" && !busy;
   const video = probe?.kind === "video" && !playlist;
+  /** The chosen quality's estimated size. */
+  const size = !probe ? null : quality === BEST ? probe.size : (probe.qualities.find((q) => q.height === quality)?.size ?? null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -187,10 +206,23 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl }: P
               <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1">
                 <dt className="text-muted-foreground">{t("category.video")}</dt>
                 <dd className="flex items-center gap-1.5">
-                  <Film className="size-4 shrink-0" aria-hidden /> {t("add.best")}
+                  <Film className="size-4 shrink-0" aria-hidden />
+                  <select
+                    aria-label={t("add.quality")}
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    value={quality}
+                    onChange={(e) => setQuality(Number(e.target.value))}
+                  >
+                    <option value={BEST}>{bestText(probe)}</option>
+                    {probe.qualities.map((q) => (
+                      <option key={q.height} value={q.height}>
+                        {qualityText(heightLabel(q.height), q.size)}
+                      </option>
+                    ))}
+                  </select>
                 </dd>
                 <dt className="text-muted-foreground">{t("list.size")}</dt>
-                <dd className="tabular-nums">{probe.size === null ? t("common.unknown") : t("add.about", { size: formatBytes(probe.size) })}</dd>
+                <dd className="tabular-nums">{size === null ? t("common.unknown") : t("add.about", { size: formatBytes(size) })}</dd>
               </dl>
             )}
             {probe && !video && (

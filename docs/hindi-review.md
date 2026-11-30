@@ -382,7 +382,10 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `add.title` | Add download | डाउनलोड जोड़ें |
 | `add.description` | Paste a link to a file or a video page. Its details appear before it starts. | किसी फ़ाइल या वीडियो पेज का लिंक पेस्ट करें। शुरू होने से पहले उसकी जानकारी दिखेगी। |
 | `add.checking` | Checking the link… | लिंक जांच रहे हैं… |
-| `add.best` | Best available quality | सबसे अच्छी उपलब्ध क्वालिटी |
+| `add.quality` | Quality | क्वालिटी |
+| `add.qualityBest` | Best available | सबसे अच्छी उपलब्ध |
+| `add.qualitySized` | {quality}, about {size} | {quality}, लगभग {size} |
+| `add.qualityNoSize` | {quality}, size unknown | {quality}, साइज़ पता नहीं |
 | `add.about` | about {size} | लगभग {size} |
 | `add.category` | Category | कैटेगरी |
 | `add.canPause` | Can be paused and resumed | रोका और फिर शुरू किया जा सकता है |
@@ -470,6 +473,7 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `video.timeout` | The video site took too long to answer. Try again later. | वीडियो साइट ने जवाब देने में बहुत देर लगाई। बाद में फिर से कोशिश करें। |
 | `video.start` | The video component could not be started: {detail}. | वीडियो कंपोनेंट शुरू नहीं हो पाया: {detail}। |
 | `video.stopped` | Stopped. | रोक दिया गया। |
+| `video.qualityGone` | This quality is no longer offered. Add the video again and pick another. | यह क्वालिटी अब उपलब्ध नहीं है। वीडियो फिर से जोड़ें और दूसरी क्वालिटी चुनें। |
 | `video.other` | The video could not be downloaded: {detail} | वीडियो डाउनलोड नहीं हो पाया: {detail} |
 | `update.noStart` | The video component does not start. | वीडियो कंपोनेंट शुरू नहीं होता। |
 | `update.check` | Could not check for updates: {detail}. | अपडेट की जांच नहीं हो पाई: {detail}। |
@@ -551,3 +555,23 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `videoDownload` | Download video | वीडियो डाउनलोड करें |
 | `videoToggle` | Show the video button | वीडियो बटन दिखाएं |
 | `err_reload` | Reload this page | यह पेज रीलोड करें |
+| `videoFinding` | Finding qualities… | क्वालिटी खोजी जा रही हैं… |
+| `videoQualities` | Qualities | क्वालिटी |
+| `videoBest` | Best available | सबसे अच्छी उपलब्ध |
+| `videoSized` | $QUALITY$, about $SIZE$ | $QUALITY$, लगभग $SIZE$ |
+| `videoNoSize` | $QUALITY$, size unknown | $QUALITY$, साइज़ पता नहीं |
+| `videoOpenApp` | Open in app | ऐप में खोलें |
+| `videoOpened` | Opened in the app | ऐप में खुल गया |
+| `err_error_webPage` | This link is a web page, not a file. | यह लिंक एक वेब पेज है, फ़ाइल नहीं। |
+| `err_video_outdated` | The video component is out of date, so this site could not be read. Update the video component, then try again. | वीडियो कंपोनेंट पुराना है, इसलिए यह साइट पढ़ी नहीं जा सकी। वीडियो कंपोनेंट अपडेट करें, फिर से कोशिश करें। |
+| `err_video_signIn` | This video needs a sign-in. Only videos anyone can watch without signing in are supported. | इस वीडियो के लिए लॉगिन चाहिए। सिर्फ़ वे वीडियो डाउनलोड होते हैं जिन्हें कोई भी बिना लॉगिन के देख सकता है। |
+| `err_video_blocked` | The site is temporarily blocking downloads from this network. Try again later, or on another network. | साइट इस नेटवर्क से डाउनलोड कुछ समय के लिए रोक रही है। बाद में या किसी दूसरे नेटवर्क पर फिर से कोशिश करें। |
+| `err_video_forbidden` | The site refused the download. It may be blocked in your region or need a sign-in; if it keeps happening, update the video component. | साइट ने डाउनलोड से मना कर दिया। हो सकता है यह आपके इलाके में ब्लॉक हो या इसके लिए लॉगिन चाहिए; बार-बार ऐसा हो तो वीडियो कंपोनेंट अपडेट करें। |
+| `err_video_unavailable` | This video is unavailable: private, removed or blocked in your region. | यह वीडियो उपलब्ध नहीं है: प्राइवेट है, हटा दिया गया है या आपके इलाके में ब्लॉक है। |
+| `err_video_drm` | This video is protected by DRM. Protected videos are not supported. | यह वीडियो DRM से सुरक्षित है। सुरक्षित वीडियो डाउनलोड नहीं होते। |
+| `err_video_live` | Live streams are not supported. | लाइव स्ट्रीम डाउनलोड नहीं होतीं। |
+| `err_video_runtime` | The video component's JavaScript runtime did not run, so the best quality could not be reached. Nothing was saved. | वीडियो कंपोनेंट का JavaScript रनटाइम नहीं चला, इसलिए सबसे अच्छी क्वालिटी नहीं मिल सकी। कुछ भी सेव नहीं हुआ। |
+| `err_video_timeout` | The video site took too long to answer. Try again later. | वीडियो साइट ने जवाब देने में बहुत देर लगाई। बाद में फिर से कोशिश करें। |
+| `err_video_start` | The video component could not be started. | वीडियो कंपोनेंट शुरू नहीं हो पाया। |
+| `err_video_other` | The video could not be downloaded | वीडियो डाउनलोड नहीं हो पाया |
+| `err_video_qualityGone` | This quality is no longer offered. Add the video again and pick another. | यह क्वालिटी अब उपलब्ध नहीं है। वीडियो फिर से जोड़ें और दूसरी क्वालिटी चुनें। |

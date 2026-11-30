@@ -1,10 +1,14 @@
 // The video button on free streaming sites (specs/plan-video-button.md): on the playing
-// video's top-right corner, also in full screen. One click sends the page's address to the
-// app, which downloads the best available quality. It lives in a closed shadow root, reacts
-// only to the user's own click, and does nothing between events: no polling.
+// video's top-right corner, also in full screen. A click lists the video's qualities
+// (specs/plan-video-quality.md); picking one opens the app's Add dialog filled in. Button
+// and list live in a closed shadow root, react only to the user's own clicks and keys, and
+// do nothing between events: no polling.
 
+import { formatBytes } from "ks-utility";
+import { heightLabel } from "../../src/features/downloads/quality";
 import { type Reply, replyText } from "./messages";
 import { isUnnamedPlayer, videoPageUrl } from "./site-rules";
+import { type VideoChoices, entries, moveTo } from "./video-list";
 import { corner, mainVideo } from "./video-place";
 
 const TAG = "ks-video-button";
@@ -12,8 +16,8 @@ const TAG = "ks-video-button";
 const IDLE_MS = 3000;
 
 const STYLE = `
-  :host { all: initial; position: fixed; z-index: 2147483647; display: flex;
-    font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  :host { all: initial; position: fixed; z-index: 2147483647; display: flex; flex-direction: column;
+    align-items: flex-end; gap: 6px; font: 600 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
   :host(:not(:popover-open)) { display: none; }
   button { font: inherit; color: #fff; border: 0; cursor: pointer; }
   .main { background: #1d4ed8; border-radius: 999px; padding: 8px 14px; box-shadow: 0 2px 8px rgb(0 0 0 / .35);
@@ -22,6 +26,16 @@ const STYLE = `
   .main[data-state="busy"] { opacity: .8; cursor: progress; }
   .main[data-state="error"] { background: #b91c1c; }
   button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 1px; }
+  .list { box-sizing: border-box; width: max-content; min-width: 220px; max-width: 320px; max-height: min(360px, 60vh);
+    overflow-y: auto; background: #111827; color: #fff; border: 1px solid #374151; border-radius: 10px; padding: 6px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .45); display: flex; flex-direction: column; line-height: 1.35; }
+  .list[hidden] { display: none; }
+  .title { padding: 6px 10px 8px; border-bottom: 1px solid #374151; margin-bottom: 4px; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis; max-width: 298px; }
+  .note { padding: 6px 10px; font-weight: 400; }
+  .item { background: none; text-align: left; border-radius: 6px; padding: 7px 10px; font-weight: 400; flex: none; }
+  .item:hover, .item:focus-visible { background: #1d4ed8; }
+  .item:focus-visible { outline-offset: -3px; }
   @media (prefers-reduced-motion: no-preference) { .main { transition: background .12s; } }
 `;
 
@@ -46,6 +60,21 @@ function start() {
   const label = text("videoDownload");
   const sending = text("sending");
   const reload = text("err_reload");
+  const finding = text("videoFinding");
+  const opened = text("videoOpened");
+  const openApp = text("videoOpenApp");
+  const listName = text("videoQualities");
+  const bestWord = text("videoBest");
+  // The two sentences with places in them, read once with markers to fill in later.
+  const sized = chrome.i18n.getMessage("videoSized", ["\u0001", "\u0002"]);
+  const noSize = chrome.i18n.getMessage("videoNoSize", ["\u0001"]);
+  const words = {
+    best: bestWord,
+    sized: (quality: string, size: string) => sized.replace("\u0001", () => quality).replace("\u0002", () => size),
+    noSize: (quality: string) => noSize.replace("\u0001", () => quality),
+  };
+  const language = chrome.i18n.getUILanguage();
+  const bytes = (n: number) => formatBytes(n, { locale: language.startsWith("hi") ? "hi" : "en", unknown: "" });
 
   const host = document.createElement(TAG);
   host.setAttribute("popover", "manual"); // the top layer: drawn over a full-screen video too
@@ -59,7 +88,11 @@ function start() {
     main.replaceChildren(arrow(), document.createTextNode(words));
   };
   say(label);
-  root.append(style, main);
+  main.setAttribute("aria-haspopup", "menu");
+  const list = document.createElement("div");
+  list.className = "list";
+  list.hidden = true;
+  root.append(style, main, list);
   document.documentElement.append(host);
 
   let enabled = false;
@@ -67,6 +100,10 @@ function start() {
   let over = false;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
+  /** The address the open list is about; null while it is closed. */
+  let listed: string | null = null;
+  /** Counts list openings, so a late answer for a closed list is dropped. */
+  let asking = 0;
 
   // A player frame that does not name its video asks which one the tab is showing.
   let tabVideo: string | null = null;
@@ -115,8 +152,18 @@ function start() {
     host.style.top = `${at.top}px`;
   }
 
+  function close() {
+    asking++;
+    listed = null;
+    list.hidden = true;
+    list.replaceChildren();
+    main.setAttribute("aria-expanded", "false");
+    place();
+  }
+
   function hide() {
     clearTimeout(idle);
+    if (listed !== null) close();
     if (open()) host.hidePopover();
   }
 
@@ -124,7 +171,7 @@ function start() {
     clearTimeout(idle);
     idle = setTimeout(() => {
       // Not while it is being used.
-      if (over || main.dataset.state) rest();
+      if (over || main.dataset.state || listed !== null) rest();
       else hide();
     }, IDLE_MS);
   }
@@ -143,38 +190,133 @@ function start() {
   function check() {
     if (!open()) return;
     if (!current()) return hide();
+    // Another video: the list was about the one before.
+    if (listed !== null && current() !== listed) close();
     if (!video?.isConnected || video.getBoundingClientRect().width === 0) video = find();
     if (!video) hide();
     else place();
   }
 
-  function send(url: string) {
+  const row = (kind: "title" | "note", words: string) => {
+    const el = document.createElement("div");
+    el.className = kind;
+    el.textContent = words;
+    if (kind === "title") el.title = words;
+    return el;
+  };
+
+  function item(words: string, pick: () => void) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "item";
+    b.setAttribute("role", "menuitem");
+    b.textContent = words;
+    b.addEventListener("click", (e) => {
+      if (e.isTrusted) pick();
+    });
+    return b;
+  }
+
+  /** Puts these in the list and the focus on its first choice. */
+  function fill(...rows: HTMLElement[]) {
+    list.replaceChildren(...rows);
+    list.hidden = false;
+    list.querySelector("button")?.focus({ preventScroll: true });
+    place();
+    rest();
+  }
+
+  /** Why there is nothing to pick; the app's own window is still one click away. */
+  function sorry(url: string, r: Reply | null) {
+    const note = row("note", r ? replyText(r) : reload);
+    note.setAttribute("role", "alert");
+    if (r) fill(note, item(openApp, () => send(url)));
+    else fill(note);
+  }
+
+  function request(message: object): Promise<Reply | null> {
+    try {
+      return chrome.runtime.sendMessage<Reply>(message).then((r) => r, () => null);
+    } catch {
+      return Promise.resolve(null); // the extension was reloaded: this page has to be reloaded too
+    }
+  }
+
+  function openList(url: string) {
+    listed = url;
+    const mine = ++asking;
+    main.setAttribute("aria-expanded", "true");
+    list.setAttribute("role", "menu");
+    list.setAttribute("aria-label", listName);
+    fill(row("note", finding));
+    void request({ type: "lookup", url }).then((r) => {
+      if (mine !== asking) return;
+      const video: VideoChoices | undefined = r?.ok ? r.video : undefined;
+      // An app too old to answer the question says nothing about a video.
+      if (!video) return sorry(url, r?.ok ? { ok: false, code: "bad_request" } : r);
+      fill(row("title", video.title), ...entries(video, words, heightLabel, bytes).map((q) => item(q.text, () => send(url, q.height))));
+    });
+  }
+
+  /** Asks the app to open its Add dialog for this video, at the picked quality. */
+  function send(url: string, height?: number) {
+    close();
     main.dataset.state = "busy";
     say(sending);
-    const done = (r: Reply | null) => {
-      main.dataset.state = r?.ok ? "done" : "error";
-      say(r ? replyText(r) : reload);
-      setTimeout(() => {
-        delete main.dataset.state;
-        say(label);
+    void request({ type: "send", kind: "video", url, ...(height === undefined ? {} : { height }) }).then((r) => {
+      if (r?.ok) {
+        main.dataset.state = "done";
+        say(opened);
+        setTimeout(() => {
+          delete main.dataset.state;
+          say(label);
+          place();
+        }, 2000);
         place();
-      }, r?.ok ? 2000 : 5000);
-      place();
-    };
-    try {
-      chrome.runtime.sendMessage<Reply>({ type: "send", kind: "video", url }).then(done, () => done(null));
-    } catch {
-      done(null); // the extension was reloaded: this page has to be reloaded too
-    }
+        return;
+      }
+      delete main.dataset.state;
+      say(label);
+      listed = url;
+      main.setAttribute("aria-expanded", "true");
+      sorry(url, r);
+    });
   }
 
   main.addEventListener("click", (e) => {
     if (!e.isTrusted || main.dataset.state === "busy") return;
+    if (listed !== null) return close();
     const url = current();
-    if (url) send(url);
+    if (url) openList(url);
+  });
+  host.addEventListener("keydown", (e) => {
+    if (!e.isTrusted || listed === null) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      main.focus({ preventScroll: true });
+      return;
+    }
+    const items = [...list.querySelectorAll("button")];
+    const at = items.indexOf(root.activeElement as HTMLButtonElement);
+    const to = moveTo(e.key, at < 0 ? 0 : at, items.length);
+    if (to === null) return;
+    e.preventDefault();
+    items[at < 0 ? 0 : to].focus();
+  });
+  // A click anywhere else closes the list (also one that goes to another frame).
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (listed !== null && !e.composedPath().includes(host)) close();
+    },
+    true,
+  );
+  addEventListener("blur", () => {
+    if (listed !== null) close();
   });
   // Nothing done on the button reaches the page (a click or a key must not pause the video).
-  for (const ev of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup"]) {
+  for (const ev of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup", "wheel"]) {
     host.addEventListener(ev, (e) => e.stopPropagation());
   }
   host.addEventListener("pointerenter", () => (over = true));

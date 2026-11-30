@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { contentAdd } from "../src/messages.ts";
+import { contentAdd, contentLookup } from "../src/messages.ts";
+import { entries, moveTo } from "../src/video-list.ts";
 import { VIDEO_MATCHES, isUnnamedPlayer, unnamedPlayerVideo, videoPageUrl } from "../src/site-rules.ts";
 import { corner, mainVideo } from "../src/video-place.ts";
 
@@ -100,4 +101,47 @@ test("the button goes on the largest video in view, at its top-right corner", ()
   const size = { width: 130, height: 31 };
   assert.deepEqual(corner(big, size, view), { left: 518, top: 72 });
   assert.deepEqual(corner({ left: -50, top: -300, width: 1200, height: 800 }, size, view), { left: 870, top: 0 });
+});
+
+const words = { best: "Best available", sized: (q: string, s: string) => `${q}, about ${s}`, noSize: (q: string) => `${q}, size unknown` };
+
+test("the list has the best available first, then each height with its size", () => {
+  const video = { title: "T", best: 1080, bestSize: 900, qualities: [{ height: 1080, size: 900 }, { height: 720, size: null }] };
+  assert.deepEqual(
+    entries(video, words, (h) => `${h}p`, (n) => `${n} B`),
+    [
+      { height: 0, text: "Best available · 1080p, about 900 B" },
+      { height: 1080, text: "1080p, about 900 B" },
+      { height: 720, text: "720p, size unknown" },
+    ],
+  );
+  assert.deepEqual(entries({ title: "T", qualities: [] }, words, String, String), [{ height: 0, text: "Best available, size unknown" }]);
+});
+
+test("arrows go round the list, Home and End to its ends", () => {
+  assert.equal(moveTo("ArrowDown", 2, 3), 0);
+  assert.equal(moveTo("ArrowUp", 0, 3), 2);
+  assert.equal(moveTo("Home", 2, 3), 0);
+  assert.equal(moveTo("End", 0, 3), 2);
+  assert.equal(moveTo("a", 0, 3), null);
+  assert.equal(moveTo("ArrowDown", 0, 0), null);
+});
+
+test("only a video may carry a height, and only a whole number", () => {
+  const url = "https://youtu.be/x";
+  assert.deepEqual(contentAdd({ kind: "video", url, height: 720 }), { type: "add", v: 1, kind: "video", url, height: 720 });
+  assert.deepEqual(contentAdd({ kind: "video", url, height: 0 }), { type: "add", v: 1, kind: "video", url, height: 0 });
+  for (const height of [-1, 1.5, "720", "bv*", null, 100000]) assert.equal(contentAdd({ kind: "video", url, height }), null);
+  assert.equal(contentAdd({ kind: "image", url, height: 720 }), null);
+  assert.deepEqual(contentLookup({ url }), { type: "video-lookup", v: 1, url });
+  assert.equal(contentLookup({ url: "file:///etc/passwd" }), null);
+});
+
+test("a web page cannot press the list or ask for a lookup", () => {
+  const content = file("src/video.ts");
+  assert.match(content, /mode: "closed"/);
+  assert.doesNotMatch(content, /addEventListener\("message"|postMessage|innerHTML/);
+  // Every handler that acts checks that the user made the event.
+  assert.equal(content.match(/!e\.isTrusted|if \(e\.isTrusted\)/g)?.length, 3);
+  assert.equal(JSON.parse(file("manifest.json")).externally_connectable, undefined);
 });

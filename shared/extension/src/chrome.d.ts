@@ -24,6 +24,7 @@ declare namespace chrome {
   }
 
   namespace i18n {
+  function getUILanguage(): string;
     function getMessage(name: string, substitutions?: string | string[]): string;
   }
 

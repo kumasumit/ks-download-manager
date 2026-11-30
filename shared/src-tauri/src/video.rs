@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use engine::CancelToken;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, Command};
 
@@ -126,9 +126,15 @@ impl Tools {
     /// rate, then bitrate, joined with the best audio; MP4 when the codecs fit, else MKV.
     /// Never re-encoded. "Prefer MP4" only breaks ties toward MP4-friendly codecs at the
     /// same resolution and frame rate; it never lowers the resolution.
-    pub fn format_args(&self) -> Vec<OsString> {
+    /// With a chosen `height` (specs/plan-video-quality.md, Q5) the best video no taller
+    /// than it, which the download then requires to be exactly that tall.
+    pub fn format_args(&self, height: Option<u32>) -> Vec<OsString> {
+        let format = match height {
+            Some(h) => format!("bv*[height<={h}]+ba/b[height<={h}]"),
+            None => "bv*+ba/b".to_owned(),
+        };
         let sort = if self.prefer_mp4() { "res,fps,vcodec:h264,acodec:aac,br" } else { "res,fps,br" };
-        ["-f", "bv*+ba/b", "-S", sort, "--merge-output-format", "mp4/mkv"].iter().map(OsString::from).collect()
+        ["-f", &format, "-S", sort, "--merge-output-format", "mp4/mkv"].iter().map(OsString::from).collect()
     }
 
     fn command(&self, args: Vec<OsString>, url: &str) -> Command {
@@ -145,7 +151,7 @@ impl Tools {
     /// With `playlist` off, a video link that also names a playlist (`watch?v=…&list=…`)
     /// is that one video; a playlist link is a playlist either way.
     pub async fn info(&self, url: &str, playlist: bool) -> Result<VideoInfo, VideoError> {
-        let mut args = self.format_args();
+        let mut args = self.format_args(None);
         args.extend(["-J".into(), "--flat-playlist".into()]);
         args.push(if playlist { "--yes-playlist".into() } else { "--no-playlist".into() });
         let mut c = self.command(args, url);
@@ -171,6 +177,7 @@ impl Tools {
         &self,
         url: &str,
         temp: &Path,
+        height: Option<u32>,
         cancel: CancelToken,
         progress: VideoProgress,
     ) -> Result<PathBuf, VideoError> {
@@ -179,7 +186,12 @@ impl Tools {
         home.push(temp);
         let mut tmp = OsString::from("temp:");
         tmp.push(temp);
-        let mut args = self.format_args();
+        let mut args = self.format_args(height);
+        if let Some(h) = height {
+            // A site that no longer offers this height gives a lower one: skipped, never
+            // downloaded (no quiet fallback).
+            args.extend(["--match-filters".into(), format!("height={h}").into()]);
+        }
         args.extend(
             [
                 "--no-playlist",
@@ -229,7 +241,7 @@ impl Tools {
         let _ = reader.await;
         let stderr = errors.await.unwrap_or_default();
         if !status.success() {
-            return Err(classify(&stderr));
+            return Err(if height.is_some() && format_missing(&stderr) { VideoError::QualityGone } else { classify(&stderr) });
         }
         // yt-dlp carries on with fewer formats when Deno fails; that is a quiet drop in
         // quality, which the spec does not allow.
@@ -240,6 +252,8 @@ impl Tools {
         match made {
             // Only a file inside our own folder is accepted.
             Some(p) if p.parent() == Some(temp) && p.is_file() => Ok(p),
+            // The height filter skipped what was left.
+            None if height.is_some() => Err(VideoError::QualityGone),
             _ => Err(VideoError::Other("yt-dlp finished without a file".into())),
         }
     }
@@ -380,9 +394,76 @@ pub struct VideoInfo {
     pub ext: String,
     /// Estimated total of the chosen streams, when the site says.
     pub size: Option<u64>,
+    /// Each height the site offers, highest first (empty for a playlist, or when the
+    /// site names no heights).
+    pub qualities: Vec<Quality>,
+    /// The height of the best quality, when the site names it.
+    pub best_height: Option<u32>,
     /// Entries when the link is a playlist (Part 5); empty for a single video.
     pub entries: Vec<PlaylistEntry>,
     pub is_playlist: bool,
+}
+
+/// One height a video can be downloaded in, with the estimated size of its best video
+/// stream plus the best audio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Quality {
+    pub height: u32,
+    #[serde(default)]
+    pub size: Option<u64>,
+}
+
+/// The heights among yt-dlp's `formats`. The list is already in the order of our `-S`
+/// choice, worst first, so the last video stream of a height is the one a download at that
+/// height takes, and the last audio-only stream is the one `ba` takes.
+fn qualities(v: &serde_json::Value, duration: Option<f64>) -> Vec<Quality> {
+    let Some(formats) = v.get("formats").and_then(|f| f.as_array()) else { return Vec::new() };
+    let codec = |f: &serde_json::Value, k: &str| f.get(k).and_then(|c| c.as_str()).map(str::to_owned);
+    let streamed = |f: &serde_json::Value| codec(f, "protocol").is_some_and(|p| p.starts_with("m3u8"));
+    // A size the site states, or one from its bitrate. A playlist (HLS) stream's bitrate is
+    // its peak, far from the file's size: its size is that of the same picture offered as a
+    // direct file (same height, frame rate and codec), else unknown.
+    let stated = |f: &serde_json::Value| {
+        let n = |k: &str| f.get(k).and_then(|x| x.as_f64());
+        n("filesize").or_else(|| if streamed(f) { None } else { n("filesize_approx").or_else(|| Some(n("tbr")? * 125.0 * duration?)) })
+    };
+    let picture = |f: &serde_json::Value| {
+        let family: String = codec(f, "vcodec").unwrap_or_default().chars().take_while(|c| *c != '.').collect();
+        let fps = f.get("fps").and_then(|x| x.as_f64()).map(f64::round);
+        (f.get("height").and_then(|h| h.as_u64()), fps, if family == "vp09" { "vp9".to_owned() } else { family })
+    };
+    let size_of = |f: &serde_json::Value| {
+        stated(f).or_else(|| {
+            let twin = formats.iter().rev().filter(|t| !streamed(t) && picture(t) == picture(f));
+            twin.filter(|t| codec(t, "acodec") == codec(f, "acodec")).find_map(stated)
+        })
+    };
+    let audio = formats
+        .iter()
+        .rev()
+        .find(|f| codec(f, "vcodec").as_deref() == Some("none") && codec(f, "acodec").as_deref() != Some("none"));
+    let mut found: Vec<Quality> = Vec::new();
+    for f in formats.iter().rev() {
+        if codec(f, "vcodec").as_deref() == Some("none") {
+            continue;
+        }
+        let Some(height) = f.get("height").and_then(|h| h.as_u64()).and_then(|h| u32::try_from(h).ok()).filter(|h| *h > 0)
+        else {
+            continue;
+        };
+        if found.iter().any(|q| q.height == height) {
+            continue;
+        }
+        let silent = codec(f, "acodec").as_deref() == Some("none");
+        let size = size_of(f).and_then(|video| match audio.filter(|_| silent) {
+            Some(a) => size_of(a).map(|a| video + a),
+            None => Some(video),
+        });
+        found.push(Quality { height, size: size.map(|s| s as u64) });
+    }
+    found.sort_by_key(|q| std::cmp::Reverse(q.height));
+    found
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -408,7 +489,15 @@ fn parse_info(json: &str) -> Result<VideoInfo, VideoError> {
             .and_then(|e| e.as_array())
             .map(|a| a.iter().enumerate().filter_map(|(i, e)| parse_entry(u32::try_from(i + 1).ok()?, e)).collect())
             .unwrap_or_default();
-        return Ok(VideoInfo { title, ext: String::new(), size: None, entries, is_playlist: true });
+        return Ok(VideoInfo {
+            title,
+            ext: String::new(),
+            size: None,
+            qualities: Vec::new(),
+            best_height: None,
+            entries,
+            is_playlist: true,
+        });
     }
     let live = v.get("is_live").and_then(|l| l.as_bool()) == Some(true)
         || matches!(v.get("live_status").and_then(|l| l.as_str()), Some("is_live" | "is_upcoming"));
@@ -425,7 +514,24 @@ fn parse_info(json: &str) -> Result<VideoInfo, VideoError> {
         Some(formats) => formats.iter().map(size_of).sum::<Option<f64>>(),
         None => size_of(&v),
     };
-    Ok(VideoInfo { title, ext, size: size.map(|s| s as u64), entries: Vec::new(), is_playlist: false })
+    let qualities = qualities(&v, duration);
+    let best_height = v
+        .get("height")
+        .and_then(|h| h.as_u64())
+        .and_then(|h| u32::try_from(h).ok())
+        .or_else(|| qualities.first().map(|q| q.height))
+        .filter(|h| qualities.iter().any(|q| q.height == *h));
+    // The best quality's own size is the closer one when it is known.
+    let best_size = qualities.iter().find(|q| Some(q.height) == best_height).and_then(|q| q.size);
+    Ok(VideoInfo {
+        title,
+        ext,
+        size: best_size.or(size.map(|s| s as u64)),
+        qualities,
+        best_height,
+        entries: Vec::new(),
+        is_playlist: false,
+    })
 }
 
 fn parse_entry(index: u32, e: &serde_json::Value) -> Option<PlaylistEntry> {
@@ -459,6 +565,11 @@ fn is_nested_list(e: &serde_json::Value) -> bool {
     s("_type") == "playlist" || key.ends_with("tab") || key.contains("playlist") || key.contains("channel")
 }
 
+/// yt-dlp found no format at all for the chosen height.
+fn format_missing(stderr: &str) -> bool {
+    stderr.lines().any(|l| l.starts_with("ERROR:") && l.to_ascii_lowercase().contains("requested format is not available"))
+}
+
 /// Why yt-dlp did not give us a video.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VideoError {
@@ -474,6 +585,8 @@ pub enum VideoError {
     Unavailable,
     Drm,
     Live,
+    /// The chosen height is not offered any more.
+    QualityGone,
     /// Deno, which yt-dlp needs for some sites, did not run.
     Runtime,
     Timeout,
@@ -644,10 +757,10 @@ mod tests {
     #[test]
     fn best_quality_never_re_encodes_and_prefers_mp4_only_at_equal_resolution() {
         let t = tools();
-        let a: Vec<String> = t.format_args().iter().map(|s| s.to_string_lossy().into_owned()).collect();
+        let a: Vec<String> = t.format_args(None).iter().map(|s| s.to_string_lossy().into_owned()).collect();
         assert_eq!(a, ["-f", "bv*+ba/b", "-S", "res,fps,br", "--merge-output-format", "mp4/mkv"]);
         t.set_prefer_mp4(true);
-        let a: Vec<String> = t.format_args().iter().map(|s| s.to_string_lossy().into_owned()).collect();
+        let a: Vec<String> = t.format_args(None).iter().map(|s| s.to_string_lossy().into_owned()).collect();
         assert!(a[3].starts_with("res,fps,"), "resolution and frame rate still come first");
         assert!(!a.iter().any(|x| x.contains("recode") || x.contains("remux")));
     }
@@ -716,5 +829,36 @@ mod tests {
         let idx: Vec<u32> = pl.entries.iter().map(|e| e.index).collect();
         assert_eq!(idx, [1, 2, 4, 5], "positions count every listed entry");
         assert_eq!(pl.entries[3].thumbnail.as_deref(), Some("https://i.ytimg.com/l.jpg"), "the largest thumbnail");
+    }
+
+    #[test]
+    fn a_chosen_height_limits_the_format() {
+        let a: Vec<String> = tools().format_args(Some(720)).iter().map(|s| s.to_string_lossy().into_owned()).collect();
+        assert_eq!(a[..2], ["-f", "bv*[height<=720]+ba/b[height<=720]"]);
+        assert_eq!(a[3], "res,fps,br");
+        assert_eq!(tools().format_args(None)[1], "bv*+ba/b");
+    }
+
+    #[test]
+    fn qualities_are_each_height_with_its_best_streams_size() {
+        // Worst first, as yt-dlp lists them for our sort.
+        let json = r#"{"title":"T","ext":"mkv","duration":10,"height":1080,"formats":[
+            {"format_id":"sb","vcodec":"none","acodec":"none","height":90},
+            {"format_id":"a1","vcodec":"none","acodec":"opus","filesize":10},
+            {"format_id":"a2","vcodec":"none","acodec":"opus","filesize":100},
+            {"format_id":"18","vcodec":"h264","acodec":"aac","height":360,"filesize":400},
+            {"format_id":"v720a","vcodec":"h264","acodec":"none","height":720,"filesize":1000},
+            {"format_id":"v720b","vcodec":"vp9","acodec":"none","height":720,"filesize":2000},
+            {"format_id":"v1080","vcodec":"vp9","acodec":"none","height":1080,"filesize_approx":5000},
+            {"format_id":"hls","vcodec":"h264","acodec":"aac","height":240,"protocol":"m3u8_native","tbr":900},
+            {"format_id":"d144","vcodec":"vp9","acodec":"none","height":144,"fps":30,"filesize":50},
+            {"format_id":"h144","vcodec":"vp09.00.10.08","acodec":"none","height":144,"fps":30,"protocol":"m3u8_native","tbr":900}]}"#;
+        let info = parse_info(json).unwrap();
+        assert_eq!(info.best_height, Some(1080));
+        let got: Vec<_> = info.qualities.iter().map(|q| (q.height, q.size)).collect();
+        // Video plus the best audio; a stream with sound alone; a playlist stream with
+        // only a peak bitrate has no known size.
+        // A playlist stream with a direct twin takes the twin's size.
+        assert_eq!(got, [(1080, Some(5100)), (720, Some(2100)), (360, Some(400)), (240, None), (144, Some(150))]);
     }
 }

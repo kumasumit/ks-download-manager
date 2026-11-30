@@ -8,10 +8,11 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ### Added
 
-- A **Download video** button on the playing video itself, on YouTube (watch pages, Shorts and embedded players), Vimeo, Dailymotion, TED, Internet Archive and Twitch (past broadcasts and clips), also in full screen. One click downloads the best available quality. It replaces the button at the bottom of YouTube pages; a switch in the extension's popup hides it.
+- A **Download video** button on the playing video itself, on YouTube (watch pages, Shorts and embedded players), Vimeo, Dailymotion, TED, Internet Archive and Twitch (past broadcasts and clips), also in full screen. A click lists the qualities (best available, 4K, 1080p, 720p and so on) with their estimated sizes and the video's name; picking one opens the app's **Add download** window, where you can change the name, the folder and the quality before **Download**. It replaces the button at the bottom of YouTube pages; a switch in the extension's popup hides it.
 
 ### Changed
 
+- Every video added in the app has the quality menu, and **Download video with KS Download Manager** (right-click) now opens the **Add download** window instead of starting at once.
 - Updated the video component (yt-dlp 2026.11.23): YouTube downloads work again after a change on YouTube.
 - When a site change breaks the video component, the app and the extension now say it is out of date and offer the update, instead of reporting that its JavaScript runtime did not run.
 - The Mac app is for Apple silicon (M1 and later) only; there is no Intel version any more.

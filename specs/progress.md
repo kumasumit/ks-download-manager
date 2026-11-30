@@ -7,7 +7,7 @@ tags: [plan, progress]
 
 # Progress
 
-Updated 2026-11-30. Production: v0.4.1. Current cycle: [video button](plan-video-button.md), 0.5.0 on `dev`.
+Updated 2026-11-30. Production: v0.4.1. Current cycle: [video button](plan-video-button.md) with the [quality list](plan-video-quality.md), 0.5.0 on `dev`.
 
 ## Why the owner saw no YouTube button (2026-11-29)
 
@@ -39,7 +39,18 @@ Before a production release: move to the ks-utility tag and the callers back to 
 
 For the owner's short test: this build with the DEV extension in their own Chrome, one YouTube download, and full screen.
 
+## Quality list and Add dialog (2026-11-30)
+
+Built: Q1 to Q5 and Q7 to Q10 of [the plan](plan-video-quality.md). Q6 is open: the setting **Always get the best available quality** was never built, so the menu starts at Best available (asked the orchestrator; criterion 5 not met).
+
+Sizes: a playlist (HLS) stream states only its peak bitrate, so its size is that of the direct stream with the same height, frame rate and codec, else "size unknown" (YouTube watch page, 480p: 59.0 MB listed, 59.4 MB downloaded). Vimeo and Dailymotion show "size unknown". Vertical videos list their heights (a Short shows 1920p, 1280p …).
+
+Verified with a local DEV build: list on a YouTube video (keys, mouse, Esc, outside click, next video, failed lookup with **Open in app**; stand-in host), then with the app: the window comes to the front with the dialog filled in, a second pick replaces it, Cancel adds nothing, 240p downloaded at 426x240; a height not offered is refused, and one that has gone fails without a lower one (YouTube, Shorts, Dailymotion). A locally bundled Deno needs the JIT entitlement signed on by hand (the release workflow's build has it).
+
 ## Open
+
+- Q6, the best-quality setting (above).
+- A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
 
 - **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.
 - Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.

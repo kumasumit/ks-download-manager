@@ -1,3 +1,4 @@
+import type { Quality } from "./quality";
 import { t, type Msg } from "@/lib/i18n";
 export type Category = "video" | "audio" | "images" | "other";
 export type Kind = "file" | "video";
@@ -96,6 +97,17 @@ export interface ProbeView {
   category: Category;
   /** Set when the link is a playlist. */
   playlist?: PlaylistView;
+  /** A single video's heights, highest first. */
+  qualities: Quality[];
+  /** The height "best available" gives, when the site names it. */
+  bestHeight: number | null;
+}
+
+/** A video link the extension asked the Add dialog to open with (Rust's `AddRequest`). */
+export interface AddRequest {
+  url: string;
+  /** The height picked on the video; null for the best available. */
+  height: number | null;
 }
 
 /** A finished video saved as MKV: most players handle it, QuickTime does not. */

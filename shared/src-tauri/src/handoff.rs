@@ -26,6 +26,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::video::Quality;
+
 /// Our extension's ID, fixed by the public `key` in `extension/manifest.json` (the DEV build:
 /// `extension/dev.json`, so the DEV app answers only the DEV extension).
 #[cfg(not(feature = "dev"))]
@@ -75,7 +77,14 @@ pub enum Request {
         /// A browser download only (`kind: file`): what the browser would send with it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         headers: Option<BrowserHeaders>,
+        /// A video only (`kind: video`): the quality picked in the list, a height from the
+        /// app's own `video-lookup`, or 0 for the best available. Absent: none was picked.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        height: Option<u32>,
     },
+    /// The qualities a video page offers, for the list on the video.
+    #[serde(rename = "video-lookup")]
+    VideoLookup { v: u32, url: String },
     /// A second copy of the app was started: bring the window forward.
     Show { v: u32 },
 }
@@ -138,14 +147,30 @@ pub struct Reply {
     /// extension can say a new version is out (it never checks the network itself).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update: Option<String>,
+    /// The answer to `video-lookup`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<Box<VideoChoices>>,
+}
+
+/// A video's title and the qualities it can be downloaded in, highest first.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoChoices {
+    pub title: String,
+    /// The height "best available" gives, and its size.
+    #[serde(default)]
+    pub best: Option<u32>,
+    #[serde(default)]
+    pub best_size: Option<u64>,
+    pub qualities: Vec<Quality>,
 }
 
 impl Reply {
     pub fn ok(id: Option<u64>) -> Self {
-        Self { ok: true, id, code: None, update: None }
+        Self { ok: true, id, code: None, update: None, video: None }
     }
     pub fn err(code: &str) -> Self {
-        Self { ok: false, id: None, code: Some(code.into()), update: None }
+        Self { ok: false, id: None, code: Some(code.into()), update: None, video: None }
     }
 }
 
@@ -153,14 +178,22 @@ impl Reply {
 /// name or password, of reasonable length.
 pub fn validate(r: &Request) -> Result<(), Reply> {
     let v = match r {
-        Request::Ping { v } | Request::Show { v } | Request::Add { v, .. } => *v,
+        Request::Ping { v } | Request::Show { v } | Request::Add { v, .. } | Request::VideoLookup { v, .. } => *v,
     };
     if v != 1 {
         return Err(Reply::err("bad_request"));
     }
-    if let Request::Add { url, kind, headers, .. } = r {
+    if let Request::VideoLookup { url, .. } = r
+        && !http_url_ok(url)
+    {
+        return Err(Reply::err("bad_url"));
+    }
+    if let Request::Add { url, kind, headers, height, .. } = r {
         if !http_url_ok(url) {
             return Err(Reply::err("bad_url"));
+        }
+        if height.is_some() && *kind != AddKind::Video {
+            return Err(Reply::err("bad_request"));
         }
         if let Some(h) = headers {
             let ok = *kind == AddKind::File
@@ -898,7 +931,7 @@ mod tests {
         ] {
             assert!(serde_json::from_str::<Request>(bad).is_err(), "{bad}");
         }
-        let add = |url: &str| Request::Add { v: 1, kind: AddKind::Image, url: url.into(), headers: None };
+        let add = |url: &str| Request::Add { v: 1, kind: AddKind::Image, url: url.into(), headers: None, height: None };
         for url in ["file:///etc/passwd", "javascript:alert(1)", "https://user:pw@example.com/a.jpg", "https://", "https://a/\nb"] {
             assert!(validate(&add(url)).is_err(), "{url}");
         }
@@ -908,13 +941,35 @@ mod tests {
     }
 
     #[test]
+    fn a_video_lookup_and_a_height_are_strictly_shaped() {
+        let parse = serde_json::from_str::<Request>;
+        let lookup = parse(r#"{"type":"video-lookup","v":1,"url":"https://youtu.be/x"}"#).unwrap();
+        assert_eq!(lookup, Request::VideoLookup { v: 1, url: "https://youtu.be/x".into() });
+        assert!(validate(&lookup).is_ok());
+        assert!(validate(&Request::VideoLookup { v: 1, url: "file:///etc/passwd".into() }).is_err());
+        let picked = parse(r#"{"type":"add","v":1,"kind":"video","url":"https://youtu.be/x","height":720}"#).unwrap();
+        assert!(validate(&picked).is_ok());
+        // A height is a number, and only for a video.
+        for bad in [
+            r#"{"type":"add","v":1,"kind":"video","url":"https://a/","height":"bv*"}"#,
+            r#"{"type":"add","v":1,"kind":"video","url":"https://a/","height":-1}"#,
+            r#"{"type":"add","v":1,"kind":"video","url":"https://a/","format":"best"}"#,
+            r#"{"type":"video-lookup","v":1,"url":"https://a/","format":"best"}"#,
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        let image = parse(r#"{"type":"add","v":1,"kind":"image","url":"https://a/b.jpg","height":720}"#).unwrap();
+        assert!(validate(&image).is_err());
+    }
+
+    #[test]
     fn browser_headers_come_only_with_a_browser_download_and_are_checked() {
         let ok: Request = serde_json::from_str(
             r#"{"type":"add","v":1,"kind":"file","url":"https://files.example.com/a.zip","headers":{"cookie":"s=1; t=2","referer":"https://example.com/page","userAgent":"Mozilla/5.0"}}"#,
         )
         .unwrap();
         assert!(validate(&ok).is_ok());
-        let with = |kind: AddKind, h: BrowserHeaders| Request::Add { v: 1, kind, url: "https://a/b.zip".into(), headers: Some(h) };
+        let with = |kind: AddKind, h: BrowserHeaders| Request::Add { v: 1, kind, url: "https://a/b.zip".into(), headers: Some(h), height: None };
         let h = BrowserHeaders { cookie: Some("s=1".into()), ..BrowserHeaders::default() };
         assert!(validate(&with(AddKind::Image, h.clone())).is_err(), "only for browser downloads");
         assert!(validate(&with(AddKind::File, BrowserHeaders { cookie: Some("a=1\r\nX: y".into()), ..BrowserHeaders::default() })).is_err(), "no line breaks");

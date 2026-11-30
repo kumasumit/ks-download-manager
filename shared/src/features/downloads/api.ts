@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isMsg, msgText, t } from "@/lib/i18n";
-import type { Active, Category, DownloadRecord, ProbeView, Queue, Tick } from "./types";
+import type { Active, AddRequest, Category, DownloadRecord, ProbeView, Queue, Tick } from "./types";
 
 export type ComponentUpdate =
   | { result: "upToDate"; version: string }
@@ -54,8 +54,11 @@ export const api = {
   clipboardLink: () => invoke<string | null>("clipboard_link"),
   acceptNotice: () => invoke<void>("accept_notice"),
   probe: (url: string) => invoke<ProbeView>("probe_url", { url }),
-  add: (url: string, name: string, folder: string, start: boolean) =>
-    invoke<DownloadRecord>("add_download", { url, name, folder, start }),
+  /** `height`: a video at that quality; null for the best available. */
+  add: (url: string, name: string, folder: string, start: boolean, height: number | null = null) =>
+    invoke<DownloadRecord>("add_download", { url, name, folder, start, height }),
+  /** The Add dialog the extension asked for, once. */
+  takeAddRequest: () => invoke<AddRequest | null>("take_add_request"),
   /** Adds the ticked entries (position and link, both checked in Rust); returns how many. */
   addPlaylist: (url: string, folder: string, picks: { index: number; url: string }[], number: boolean, start: boolean) =>
     invoke<number>("add_playlist", { url, folder, picks, number, start }),
@@ -115,6 +118,10 @@ export function onProgress(f: (ticks: Tick[]) => void): Promise<UnlistenFn> {
 
 export function onQueues(f: (q: Queue[]) => void): Promise<UnlistenFn> {
   return listen<Queue[]>("queues:changed", (e) => f(e.payload));
+}
+
+export function onAddRequested(f: () => void): Promise<UnlistenFn> {
+  return listen("add:requested", () => f());
 }
 
 export function onQuitRequested(f: (a: Active) => void): Promise<UnlistenFn> {

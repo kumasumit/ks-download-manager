@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { DownloadList, type RowActions } from "@/features/downloads/DownloadList";
 import { DownloadDetails } from "@/features/downloads/DownloadDetails";
 import { AddDownloadDialog } from "@/features/downloads/AddDownloadDialog";
+import type { AddRequest } from "@/features/downloads/types";
 import { DeleteDialog } from "@/features/downloads/DeleteDialog";
 import { QueuesDialog } from "@/features/queues/QueuesDialog";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
@@ -18,7 +19,7 @@ import { startNotifications } from "@/features/notify/notifications";
 import type { Category } from "@/features/downloads/types";
 import { linkFromShortcut, linkFromText } from "@/features/downloads/dropLink";
 import { t } from "@/lib/i18n";
-import { api, message, onQuitRequested } from "@/features/downloads/api";
+import { api, message, onQuitRequested, onAddRequested } from "@/features/downloads/api";
 import { useDownloads, useQueues } from "@/features/downloads/store";
 import {
   type Active,
@@ -54,6 +55,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** The Add dialog the extension asked for; `key` makes each request a fresh dialog. */
+  const [asked, setAsked] = useState<(AddRequest & { key: number }) | null>(null);
   const [deleting, setDeleting] = useState<Download | null>(null);
   const [quitting, setQuitting] = useState<Active | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -173,6 +176,25 @@ export default function App() {
     return () => void off.then((f) => f());
   }, []);
 
+  // A video picked in the browser: the Add dialog opens filled in. Also asked for once at
+  // start, since the extension may have started the app.
+  useEffect(() => {
+    let key = 0;
+    const take = () =>
+      void api.takeAddRequest().then(
+        (r) => {
+          if (!r) return;
+          setDropped(null);
+          setAsked({ ...r, key: ++key });
+          setAdding(true);
+        },
+        () => {},
+      );
+    const off = onAddRequested(take);
+    void off.then(take);
+    return () => void off.then((f) => f());
+  }, []);
+
   useEffect(() => {
     const off = onQuitRequested(setQuitting);
     return () => void off.then((f) => f());
@@ -256,13 +278,18 @@ export default function App() {
         <StatusBar downloads={downloads} />
 
         <AddDownloadDialog
+          key={asked?.key ?? 0}
           open={adding}
           onOpenChange={(o) => {
             setAdding(o);
-            if (!o) setDropped(null);
+            if (!o) {
+              setDropped(null);
+              setAsked(null);
+            }
           }}
           onAdded={setSelectedId}
-          initialUrl={dropped}
+          initialUrl={asked?.url ?? dropped}
+          initialHeight={asked?.height}
         />
         <QueuesDialog
           open={queuesOpen}

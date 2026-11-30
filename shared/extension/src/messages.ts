@@ -2,18 +2,31 @@
 // (src-tauri/src/handoff.rs, `Request` and `Reply`). Only a kind and an http(s) URL ever
 // leave the browser: never cookies, page content or the page address.
 
+import type { VideoChoices } from "./video-list";
+
 export type Kind = "video" | "image" | "file";
 
 /** What a content script may send to the app: a video page or an image, never anything else.
- * Returns the message for the app, or null. */
-export function contentAdd(m: { kind?: unknown; url?: unknown }): object | null {
+ * A video may carry the height picked in its list (0: best available). Returns the message
+ * for the app, or null. */
+export function contentAdd(m: { kind?: unknown; url?: unknown; height?: unknown }): object | null {
   if ((m.kind !== "video" && m.kind !== "image") || !isHttpUrl(m.url)) return null;
-  return { type: "add", v: 1, kind: m.kind, url: m.url };
+  const add = { type: "add", v: 1, kind: m.kind, url: m.url };
+  if (m.height === undefined) return add;
+  const h = m.height;
+  if (m.kind !== "video" || typeof h !== "number" || !Number.isInteger(h) || h < 0 || h > 10000) return null;
+  return { ...add, height: h };
+}
+
+/** The question for a video page's qualities, or null. */
+export function contentLookup(m: { url?: unknown }): object | null {
+  return isHttpUrl(m.url) ? { type: "video-lookup", v: 1, url: m.url } : null;
 }
 
 /** Content script or popup → background. */
 export type ToBackground =
-  | { type: "send"; kind: "video" | "image"; url: string }
+  | { type: "send"; kind: "video" | "image"; url: string; height?: number }
+  | { type: "lookup"; url: string }
   | { type: "tabVideo" }
   | { type: "ping" }
   | { type: "setDownloads"; on: boolean }
@@ -27,6 +40,8 @@ export interface Reply {
   code?: string;
   /** On a ping: a newer app version the app's own update check found. */
   update?: string;
+  /** The answer to a video lookup. */
+  video?: VideoChoices;
 }
 
 /** Where a new version is downloaded; the extension is loaded unpacked, so it cannot update itself. */
@@ -59,7 +74,8 @@ export function isHttpUrl(s: unknown): s is string {
 /** The extension's own label for a reply code (from `_locales`). */
 export function replyText(r: Reply): string {
   if (r.ok) return chrome.i18n.getMessage("sent");
-  const key = `err_${r.code ?? "unknown"}`;
+  // The app's codes have dots ("video.signIn"); message names cannot.
+  const key = `err_${(r.code ?? "unknown").replaceAll(".", "_")}`;
   return chrome.i18n.getMessage(key) || chrome.i18n.getMessage("err_unknown");
 }
 

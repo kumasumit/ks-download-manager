@@ -2,7 +2,7 @@
 // accepts requests only from this extension's own content scripts and popup; web pages
 // cannot message it (the manifest has no `externally_connectable`).
 
-import { HOST, type Reply, type ToBackground, browserHeaders, contentAdd, isDangerous, isHttpUrl } from "./messages";
+import { HOST, type Reply, type ToBackground, browserHeaders, contentAdd, contentLookup, isDangerous, isHttpUrl } from "./messages";
 import { VIDEO_MATCHES, YOUTUBE_LINK_PATTERNS, unnamedPlayerVideo, youtubeVideoUrl } from "./site-rules";
 
 async function toApp(message: object): Promise<Reply> {
@@ -25,6 +25,10 @@ chrome.runtime.onMessage.addListener((raw, sender, respond) => {
       case "send": {
         const add = contentAdd(m);
         return add ? toApp(add) : { ok: false, code: "bad_url" };
+      }
+      case "lookup": {
+        const lookup = contentLookup(m);
+        return lookup ? toApp(lookup) : { ok: false, code: "bad_url" };
       }
       case "tabVideo":
         return { url: unnamedPlayerVideo(sender.tab?.url ?? "") };
