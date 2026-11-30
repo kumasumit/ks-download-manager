@@ -158,6 +158,14 @@ jobs:
           esac
       - name: Rust target
         run: rustup target add aarch64-apple-darwin
+      # DEV builds only: no link-time optimisation and parallel code generation, which cuts
+      # recompiling our own crates to about a fifth. Releases keep Cargo.toml's profile.
+      - name: Faster compile (DEV)
+        if: needs.check.outputs.variant == 'dev'
+        shell: bash
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       # Caches only in a DEV build: a release compiles everything from the pinned sources.
       - name: Cache Rust release build (DEV)
         if: needs.check.outputs.variant == 'dev'
@@ -167,8 +175,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             shared/src-tauri/target
-          key: dev-release-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: dev-release-${{ runner.os }}-
+          key: dev-release-fast-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
+          restore-keys: dev-release-fast-${{ runner.os }}-
       # The first part of the key changes with anything that changes how ffmpeg is built, so a
       # cache restored by it holds a current ffmpeg; the other pinned programs are re-fetched
       # when their pinned hash differs (sidecars.mjs).
@@ -376,6 +384,14 @@ jobs:
         with:
           name: ffmpeg-windows
           path: shared/ffmpeg-windows
+      # DEV builds only: no link-time optimisation and parallel code generation, which cuts
+      # recompiling our own crates to about a fifth. Releases keep Cargo.toml's profile.
+      - name: Faster compile (DEV)
+        if: needs.check.outputs.variant == 'dev'
+        shell: bash
+        run: |
+          echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
+          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - name: Cache Rust release build (DEV)
         if: needs.check.outputs.variant == 'dev'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -384,8 +400,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             shared/src-tauri/target
-          key: dev-release-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: dev-release-${{ runner.os }}-
+          key: dev-release-fast-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
+          restore-keys: dev-release-fast-${{ runner.os }}-
       - run: npm ci
       - name: Bundled programs (hash-checked; ffmpeg from the cross build)
         run: node scripts/sidecars.mjs x86_64-pc-windows-msvc --ffmpeg-from ffmpeg-windows
