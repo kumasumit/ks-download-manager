@@ -63,7 +63,8 @@ For the owner's final test: typing a new name and choosing another folder in the
 
 ## Open
 
-- **Next DEV candidate, not pushed yet** (waits for the owner's report on d7854b8): the video's list and the Add dialog's menu name a quality by the badge's rule (QB3, orchestrator 2026-11-30), so a Short reads 1080p everywhere; the download still filters on the format's real height. Where two formats get one name (a Short's 608 × 1080 and 480 × 854 are both 480p) only the higher one is listed. Re-check: a Short's list and menu.
+- **Owner's test of d7854b8** (2026-11-30): "add window tests work too", with the request to release the final `dev`. Not yet the approval of an exact commit and platforms.
+- **Next DEV candidate** (pushed after that report): the video's list and the Add dialog's menu name a quality by the badge's rule (QB3, orchestrator 2026-11-30), so a Short reads 1080p everywhere; the download still filters on the format's real height. Where two formats get one name (a Short's 608 × 1080 and 480 × 854 are both 480p) only the higher one is listed. Re-check: a Short's list and menu.
 - A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
 - **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.
 - Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
