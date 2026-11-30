@@ -344,8 +344,13 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `list.timeLeft` | Time left | बचा समय |
 | `list.added` | Date added | जोड़ने की तारीख |
 | `list.cannotPause` | Can't pause | रोका नहीं जा सकता |
-| `list.mkv` | MKV · plays in VLC or IINA | MKV · VLC या IINA में चलती है |
-| `list.mkvHint` | Saved as MKV to keep the best quality without re-encoding. | बिना री-एनकोड किए सबसे अच्छी क्वालिटी रखने के लिए MKV में सेव किया गया। |
+| `list.mkv` | MKV | MKV |
+| `list.mkvHint` | Saved as MKV to keep the best quality without re-encoding. It plays in VLC or IINA. | बिना री-एनकोड किए सबसे अच्छी क्वालिटी रखने के लिए MKV में सेव किया गया। यह VLC या IINA में चलती है। |
+| `list.quality` | Quality | क्वालिटी |
+| `list.noQuality` | — | — |
+| `details.quality` | Quality | क्वालिटी |
+| `quality.codecs` | {video} video, {audio} audio | {video} वीडियो, {audio} ऑडियो |
+| `quality.videoOnly` | {video} video | {video} वीडियो |
 | `list.merging` | Merging… | जोड़ रहे हैं… |
 | `list.notAnswering` | Server not answering, retrying… | सर्वर जवाब नहीं दे रहा, फिर से कोशिश कर रहे हैं… |
 | `list.joining` | Joining video and audio | वीडियो और ऑडियो जोड़े जा रहे हैं |

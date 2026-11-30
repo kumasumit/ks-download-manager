@@ -9,7 +9,7 @@
  */
 export function orderSignature<T extends { id: number; status: string; playlist?: { id: number } | null }>(
   rows: readonly T[],
-  value: (row: T) => number | string,
+  value: (row: T) => number | string | null,
 ): string {
   let s = "";
   for (const r of rows) s += `${r.id}\u0000${r.status}\u0000${r.playlist?.id ?? ""}\u0000${value(r)}\u0001`;
@@ -35,4 +35,12 @@ export function revealSelection(
   if (top < scrollTop) return top;
   if (bottom > scrollTop + viewport) return Math.max(0, bottom - viewport);
   return null;
+}
+
+/** Compares two rows' values in the sort column, in either direction. `null` is "no value"
+ * (a row with no quality) and stays last both ways. */
+export function compareValues(x: number | string | null, y: number | string | null, ascending: boolean): number {
+  if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+  const c = x < y ? -1 : x > y ? 1 : 0;
+  return ascending ? c : -c;
 }

@@ -8,10 +8,12 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ### Added
 
+- Each finished video shows its quality (4K, 1080p, 720p and so on) as a label beside its name and in a new **Quality** column you can sort by; the details panel adds its resolution and codecs. Videos downloaded before are read once after the update.
 - A **Download video** button on the playing video itself, on YouTube (watch pages, Shorts and embedded players), Vimeo, Dailymotion, TED, Internet Archive and Twitch (past broadcasts and clips), also in full screen. A click lists the qualities (best available, 4K, 1080p, 720p and so on) with their estimated sizes and the video's name; picking one opens the app's **Add download** window, where you can change the name, the folder and the quality before **Download**. It replaces the button at the bottom of YouTube pages; a switch in the extension's popup hides it.
 
 ### Changed
 
+- The MKV label in the list is now just **MKV**; where it plays is in its tooltip and the details panel. In a narrow window the list scrolls sideways instead of squeezing the names.
 - Suggested video file names no longer put "_" where the title has a character file names cannot hold (such as "|" or ":"); a space is used.
 - Every video added in the app has the quality menu, and **Download video with KS Download Manager** (right-click) now opens the **Add download** window instead of starting at once.
 - Updated the video component (yt-dlp 2026.11.23): YouTube downloads work again after a change on YouTube.

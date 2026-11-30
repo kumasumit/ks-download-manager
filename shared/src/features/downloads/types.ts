@@ -1,4 +1,4 @@
-import type { Quality } from "./quality";
+import type { Media, Quality } from "./quality";
 import { t, type Msg } from "@/lib/i18n";
 export type Category = "video" | "audio" | "images" | "other";
 export type Kind = "file" | "video";
@@ -28,6 +28,8 @@ export interface DownloadRecord {
   queue?: number | null;
   /** The playlist it was added from: its rows are grouped under the playlist's title. */
   playlist?: PlaylistRef | null;
+  /** A finished video's quality, read from the file; absent when there is none. */
+  media?: Media;
 }
 
 /** Rust's `store::PlaylistRef`. `index` is the position in the playlist, from 1. */
@@ -108,6 +110,11 @@ export interface AddRequest {
   url: string;
   /** The height picked on the video; null for the best available. */
   height: number | null;
+}
+
+/** The quality a row shows: a finished video's, when the file told it. */
+export function mediaOf(d: DownloadRecord): Media | null {
+  return d.status === "finished" ? (d.media ?? null) : null;
 }
 
 /** A finished video saved as MKV: most players handle it, QuickTime does not. */

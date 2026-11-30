@@ -47,7 +47,14 @@ Sizes: a playlist (HLS) stream states only its peak bitrate, so its size is that
 
 Verified with a local DEV build: list on a YouTube video (keys, mouse, Esc, outside click, next video, failed lookup with **Open in app**; stand-in host), then with the app: the window comes to the front with the dialog filled in, a second pick replaces it, Cancel adds nothing, 240p downloaded at 426x240; a height not offered is refused, and one that has gone fails without a lower one (YouTube, Shorts, Dailymotion). A locally bundled Deno needs the JIT entitlement signed on by hand (the release workflow's build has it).
 
-## Open
+## Quality badge and column (2026-11-30)
+
+Built QB1 to QB9 of [the plan](plan-quality-badge.md). Tests: labels, sorting with no-quality rows last, codec names, the MKV texts, one read per finished video (stand-in ffprobe), `file:` arguments; the real ffprobe read files named `http:…`, `-…` and `concat:…`. The list, sort and details line were checked in a test browser with stand-in data. One addition beyond the plan: the table has a minimum width, because the new column squeezed the names away in windows narrower than about 1180.
+
+## DEV build time (2026-11-30)
+
+DEV builds now compile without link-time optimisation. Warm run 46341841221: Mac job 2 min 14 s (installable 2 min 39 s after start), Windows 5 min 16 s, whole run with checks 7 min 33 s.
+
 
 - A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
 

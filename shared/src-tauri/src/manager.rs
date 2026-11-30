@@ -23,6 +23,7 @@ use crate::msg::Msg;
 use crate::mark;
 use crate::marker;
 use crate::settings::{self, Settings};
+use crate::media;
 use crate::open;
 use crate::store::{self, Kind, PlaylistRef, Queue, Record, Status};
 use crate::video::{Quality, PlaylistEntry, Tools, VideoError, VideoInfo, VideoProgress};
@@ -286,6 +287,8 @@ pub struct Manager {
     videos: Mutex<HashMap<String, (Instant, VideoInfo)>>,
     /// The Add dialog the extension asked for, until the interface takes it.
     add_request: Mutex<Option<AddRequest>>,
+    /// Held while finished videos are read for their quality: one at a time.
+    reading: tokio::sync::Mutex<()>,
     /// One client for every thumbnail (no redirects, 15 s per request), and a limit on
     /// how many run at once.
     thumbnails: Option<engine::SmallClient>,
@@ -428,6 +431,7 @@ impl Manager {
             playlists: Mutex::new(HashMap::new()),
             videos: Mutex::new(HashMap::new()),
             add_request: Mutex::new(None),
+            reading: tokio::sync::Mutex::new(()),
             thumbnails: engine::SmallClient::new(THUMBNAIL_TIMEOUT).ok(),
             thumbnail_slots: tokio::sync::Semaphore::new(THUMBNAILS_AT_ONCE),
             restored: AtomicBool::new(false),
@@ -581,6 +585,45 @@ impl Manager {
         self.restored.store(true, Ordering::SeqCst);
         self.restored_notify.notify_waiters();
         self.schedule();
+        // Videos finished before their quality was recorded, in the background.
+        let me = self.clone();
+        tauri::async_runtime::spawn(async move { me.read_media().await });
+    }
+
+    /// Reads the quality of every finished video not read yet, one at a time (QB1, QB2).
+    /// A file that is gone or cannot be read gets none, and is not tried again.
+    pub async fn read_media(&self) {
+        let _one = self.reading.lock().await;
+        loop {
+            let next = self
+                .lock()
+                .records
+                .iter()
+                .find(|r| r.status == Status::Finished && r.category == Category::Video && !r.media_read)
+                .map(|r| (r.id, r.path.clone()));
+            let Some((id, path)) = next else { return };
+            // Without the bundled programs nothing is marked: read at a later start.
+            let Ok(tools) = self.video_tools() else { return };
+            // Only a real file: never a link or a folder that took its name.
+            let there = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file());
+            let media = if there { media::read(&tools.ffprobe(), &path).await } else { None };
+            let changed = {
+                let mut inner = self.lock();
+                let record = inner.records.iter_mut().find(|r| r.id == id && r.path == path);
+                let changed = record.map(|r| {
+                    r.media = media;
+                    r.media_read = true;
+                    r.clone()
+                });
+                if changed.is_some() {
+                    self.save(&inner);
+                }
+                changed
+            };
+            if let Some(r) = changed {
+                self.events.changed(&r);
+            }
+        }
     }
 
     /// Waits until the saved list has been checked ([`Manager::restore`]).
@@ -819,6 +862,8 @@ impl Manager {
                     queue: None,
                     playlist: Some(PlaylistRef { id: playlist, title: info.title.clone(), index: e.index }),
                     height: None,
+                    media: None,
+                    media_read: false,
                 };
                 inner.next_id += 1;
                 inner.records.push(record.clone());
@@ -924,6 +969,8 @@ impl Manager {
                 queue: None,
                 playlist: None,
                 height: None,
+                media: None,
+                media_read: false,
             };
             inner.next_id += 1;
             inner.records.push(record.clone());
@@ -977,6 +1024,8 @@ impl Manager {
                 queue: None,
                 playlist: None,
                 height,
+                media: None,
+                media_read: false,
             };
             inner.next_id += 1;
             inner.records.push(record.clone());
@@ -1217,6 +1266,7 @@ impl Manager {
             };
             me.finish(id, result).await;
             me.schedule();
+            me.read_media().await;
         });
         Ok(())
     }
@@ -2118,6 +2168,8 @@ mod tests {
             queue: None,
             playlist: None,
             height: None,
+            media: None,
+            media_read: false,
         }
     }
 
@@ -2981,6 +3033,8 @@ mod tests {
         let in_list = |id: u64, index: u32, group: u64, status: Status| Record {
             playlist: Some(PlaylistRef { id: group, title: "L".into(), index }),
             height: None,
+            media: None,
+            media_read: false,
             ..video(id, &dir, &format!("{id}.mp4"), status)
         };
         let records = [
@@ -3127,5 +3181,45 @@ mod tests {
 
     fn two_heights(h: u32) -> VideoInfo {
         VideoInfo { qualities: vec![Quality { height: h, size: None }], ..two_qualities() }
+    }
+
+    /// QB1, QB2: each finished video is read once; a missing file gets nothing.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn finished_videos_are_read_once_for_their_quality() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir();
+        // A stand-in ffprobe that counts its runs.
+        let probe = dir.join("ffprobe");
+        let runs = dir.join("runs");
+        let script = format!(
+            "#!/bin/sh\necho x >> '{}'\necho '{{\"streams\":[{{\"codec_type\":\"video\",\"codec_name\":\"h264\",\"width\":1920,\"height\":1080}}]}}'\n",
+            runs.display()
+        );
+        std::fs::write(&probe, script).unwrap();
+        std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(dir.join("there.mp4"), b"v").unwrap();
+        std::fs::write(dir.join("song.mp3"), b"a").unwrap();
+        let video = |id, name: &str, status| Record { category: Category::Video, ..record(id, &dir, name, status) };
+        let records = [
+            video(1, "there.mp4", Status::Finished),
+            video(2, "gone.mp4", Status::Finished),
+            video(3, "unfinished.mp4", Status::Paused),
+            Record { category: Category::Audio, ..record(4, &dir, "song.mp3", Status::Finished) },
+        ];
+        let (m, _) = manager(&dir, &records);
+        // Without the programs nothing is marked.
+        m.read_media().await;
+        assert!(!get(&m, 1).media_read);
+        m.set_video_tools(Arc::new(Tools::new(&dir, &dir, &dir.join("data"))));
+        m.read_media().await;
+        m.read_media().await;
+        assert_eq!(get(&m, 1).media.map(|v| (v.width, v.height)), Some((1920, 1080)));
+        assert_eq!((get(&m, 2).media, get(&m, 2).media_read), (None, true));
+        assert!(!get(&m, 3).media_read && !get(&m, 4).media_read);
+        assert_eq!(std::fs::read_to_string(&runs).unwrap().lines().count(), 1, "one run, for the one file there");
+        // Kept over a restart.
+        assert!(store::load(&store::path(&dir.join("data")))[0].media.is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

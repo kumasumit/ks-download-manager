@@ -12,6 +12,7 @@ mod leftovers;
 mod manager;
 mod mark;
 mod marker;
+mod media;
 #[macro_use]
 mod msg;
 mod open;

@@ -1,5 +1,6 @@
 # 2026-11-30
 
+* **Update**: [progress](progress.md): quality badge and column built; DEV build times with the faster compile setting.
 * **Creation**: [Quality badge and column](plan-quality-badge.md), approved by the owner for 0.5.0; pointers in [UI direction](ui.md) and [video downloads](video-playlists.md).
 * **Update**: [video downloads](video-playlists.md): a suggested video name uses a space, not "_", for characters a file name cannot hold (owner's request).
 * **Update**: [quality list plan](plan-video-quality.md) Q6 and criteria, and [video downloads](video-playlists.md), "Best available quality": no setting.

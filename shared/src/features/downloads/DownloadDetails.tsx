@@ -5,7 +5,8 @@ import { Progress } from "@/components/ui/progress";
 import { api, message } from "./api";
 import { msgText, t } from "@/lib/i18n";
 import { formatBytes, formatSpeedOrZero, formatTimeLeft } from "./format";
-import { cannotPauseText, type ConnectionTick, type Download, VIDEO_OUTDATED, cannotPause } from "./types";
+import { cannotPauseText, type ConnectionTick, type Download, VIDEO_OUTDATED, cannotPause, isMkvVideo, mediaOf } from "./types";
+import { codecName, qualityLabel, type Media } from "./quality";
 
 /** Installs the newest video component, then retries the download. */
 function UpdateVideoComponent({ d }: { d: Download }) {
@@ -32,6 +33,13 @@ function UpdateVideoComponent({ d }: { d: Download }) {
       {state.note && <span role="status" className="text-xs text-muted-foreground">{state.note}</span>}
     </div>
   );
+}
+
+/** "4K · 3840 × 2160 · VP9 video, Opus audio" */
+function qualityLine(m: Media): string {
+  const video = codecName(m.video);
+  const codecs = m.audio ? t("quality.codecs", { video, audio: codecName(m.audio) }) : t("quality.videoOnly", { video });
+  return `${qualityLabel(m)} · ${m.width} × ${m.height} · ${codecs}`;
 }
 
 function pct(done: number, total: number): number {
@@ -68,6 +76,7 @@ export function DownloadDetails({ d }: { d: Download }) {
   const running = d.status === "downloading";
   const left = running && d.size !== null && d.speed > 0 ? (d.size - d.received) / d.speed : null;
   const folder = d.path.replace(/[\\/][^\\/]*$/, "");
+  const media = mediaOf(d);
   return (
     <section aria-label={t("details.label", { name: d.name })} className="flex h-56 shrink-0 flex-col gap-3 overflow-hidden border-t bg-muted/20 p-3 text-sm">
       <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
@@ -77,6 +86,12 @@ export function DownloadDetails({ d }: { d: Download }) {
         <span className="truncate" title={folder}>{folder}</span>
         <span className="text-muted-foreground">{t("details.link")}</span>
         <span className="truncate" title={d.url}>{d.url}</span>
+        {media && (
+          <>
+            <span className="text-muted-foreground">{t("details.quality")}</span>
+            <span className="truncate" title={qualityLine(media)}>{qualityLine(media)}</span>
+          </>
+        )}
         <span className="text-muted-foreground">{t("details.progress")}</span>
         <span className="tabular-nums">
           {t("details.ofSize", { received: formatBytes(d.received), size: formatBytes(d.size) })}
@@ -90,6 +105,7 @@ export function DownloadDetails({ d }: { d: Download }) {
           </>
         )}
       </div>
+      {isMkvVideo(d) && <p className="text-xs text-muted-foreground">{t("list.mkvHint")}</p>}
       {d.status === "failed" && d.errorCode === VIDEO_OUTDATED && <UpdateVideoComponent d={d} />}
       {cannotPause(d) && (
         <p className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">

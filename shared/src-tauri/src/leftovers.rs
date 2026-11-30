@@ -235,6 +235,8 @@ mod tests {
             queue: None,
             playlist: None,
             height: None,
+            media: None,
+            media_read: false,
         }
     }
 

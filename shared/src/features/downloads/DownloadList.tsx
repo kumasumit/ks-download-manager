@@ -13,18 +13,20 @@ import {
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import { msgText, t } from "@/lib/i18n";
-import { cannotPauseText, type Download, type Queue, type Status, canPause, canResume, cannotPause, isMkvVideo } from "./types";
+import { cannotPauseText, type Download, type Queue, type Status, canPause, canResume, cannotPause, isMkvVideo, mediaOf } from "./types";
 import { formatBytes, formatDate, formatSpeed, formatTimeLeft } from "./format";
 import { groupRows } from "./playlist";
 import { visibleRange } from "./windowing";
-import { orderSignature, revealSelection } from "./order";
+import { compareValues, orderSignature, revealSelection } from "./order";
+import { pictureLines, qualityLabel } from "./quality";
 
-type SortKey = "name" | "size" | "status" | "speed" | "timeLeft" | "addedAt";
+type SortKey = "name" | "size" | "quality" | "status" | "speed" | "timeLeft" | "addedAt";
 
 // Functions, not constants: the labels are looked up in the current language.
 const columns = (): { key: SortKey; label: string; className: string }[] => [
   { key: "name", label: t("list.name"), className: "w-auto" },
   { key: "size", label: t("list.size"), className: "w-24 text-right" },
+  { key: "quality", label: t("list.quality"), className: "w-20" },
   { key: "status", label: t("list.status"), className: "w-48" },
   { key: "speed", label: t("list.speed"), className: "w-28 text-right" },
   { key: "timeLeft", label: t("list.timeLeft"), className: "w-24 text-right" },
@@ -107,6 +109,7 @@ function PlaylistHeading(props: { id: number; title: string; rows: Download[]; o
         </span>
       </td>
       <td className="px-3 text-right text-xs tabular-nums text-muted-foreground">{t("playlist.count", { count: rows.length })}</td>
+      <td className="px-3" />
       <td className="px-3">
         <div className="flex items-center gap-2">
           <Progress value={pct} className="h-1.5 flex-1" aria-label={t("playlist.done", { done, total: rows.length })} />
@@ -127,12 +130,16 @@ function timeLeft(d: Download): number | null {
   return (d.size - d.received) / d.speed;
 }
 
-function sortValue(d: Download, k: SortKey): number | string {
+function sortValue(d: Download, k: SortKey): number | string | null {
   switch (k) {
     case "name":
       return d.name.toLowerCase();
     case "size":
       return d.size ?? -1;
+    case "quality": {
+      const m = mediaOf(d);
+      return m && pictureLines(m);
+    }
     case "status":
       return d.status;
     case "speed":
@@ -164,12 +171,7 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
   const signature = orderSignature(downloads, (d) => sortValue(d, sort.key));
   const layout = useMemo(() => {
     const out = [...latest.current];
-    out.sort((a, b) => {
-      const x = sortValue(a, sort.key);
-      const y = sortValue(b, sort.key);
-      const c = x < y ? -1 : x > y ? 1 : 0;
-      return sort.asc ? c : -c;
-    });
+    out.sort((a, b) => compareValues(sortValue(a, sort.key), sortValue(b, sort.key), sort.asc));
     return groupRows(out).map((g) => ({ group: g.group, ids: g.rows.map((r) => r.id) }));
     // `signature` stands in for `downloads`: it changes exactly when the order can.
   }, [signature, sort]);
@@ -264,7 +266,8 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
         aria-rowcount={items.length + 1}
         tabIndex={0}
         onKeyDown={onKey}
-        className="w-full table-fixed border-collapse text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        // The name keeps room in a narrow window: the list then scrolls sideways.
+        className="w-full min-w-[60rem] table-fixed border-collapse text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <thead className="sticky top-0 z-10 bg-background">
           <tr className="border-b">
@@ -279,7 +282,8 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
                 >
                   <button
                     type="button"
-                    onClick={() => setSort({ key: c.key, asc: active ? !sort.asc : true })}
+                    // Quality starts with the highest.
+                    onClick={() => setSort({ key: c.key, asc: active ? !sort.asc : c.key !== "quality" })}
                     className={cn(
                       "inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                       c.className.includes("text-right") && "flex-row-reverse",
@@ -304,6 +308,7 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
             const { d, indent } = item;
             const pct = d.size ? Math.min(100, (d.received / d.size) * 100) : 0;
             const selected = d.id === selectedId;
+            const media = mediaOf(d);
             return (
               <tr
                 key={d.id}
@@ -319,7 +324,7 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
                   selected ? "bg-primary/12" : "hover:bg-muted/60",
                 )}
               >
-                <td className={cn("px-3", indent && "pl-9")} title={d.url}>
+                <td className={cn("overflow-hidden px-3", indent && "pl-9")} title={d.url}>
                   <span className="flex items-center gap-1.5">
                     <span className="truncate">{d.name}</span>
                     {cannotPause(d) && (
@@ -328,6 +333,7 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
                         {t("list.cannotPause")}
                       </span>
                     )}
+                    {media && <span className="shrink-0 rounded border px-1 text-xs text-muted-foreground">{qualityLabel(media)}</span>}
                     {isMkvVideo(d) && (
                       <span className="shrink-0 rounded border px-1 text-xs text-muted-foreground" title={t("list.mkvHint")}>
                         {t("list.mkv")}
@@ -336,6 +342,7 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
                   </span>
                 </td>
                 <td className="px-3 text-right tabular-nums">{formatBytes(d.size)}</td>
+                <td className="truncate px-3">{media ? qualityLabel(media) : <span className="text-muted-foreground">{t("list.noQuality")}</span>}</td>
                 <td className="px-3">
                   {d.status === "downloading" && d.stalled ? (
                     <span role="status" className="text-xs text-amber-700 dark:text-amber-300">

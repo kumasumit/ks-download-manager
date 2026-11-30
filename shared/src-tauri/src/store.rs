@@ -12,6 +12,7 @@ use ks_utility::atomic::write_atomic;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Category;
+use crate::media::Media;
 use crate::msg::Msg;
 
 pub const FILE_NAME: &str = "downloads.json";
@@ -81,6 +82,12 @@ pub struct Record {
     /// A video downloaded at a chosen height; `None` is the best available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<u32>,
+    /// A finished video's resolution and codecs, read from the file (QB1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<Media>,
+    /// The file was read for `media`, whatever came of it: it is never read again.
+    #[serde(default)]
+    pub media_read: bool,
 }
 
 /// Which playlist a download belongs to. The ID comes from the same counter as download
@@ -209,6 +216,8 @@ mod tests {
             queue: None,
             playlist: None,
             height: None,
+            media: None,
+            media_read: false,
         }
     }
 

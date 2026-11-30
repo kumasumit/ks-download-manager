@@ -137,6 +137,11 @@ impl Tools {
         ["-f", &format, "-S", sort, "--merge-output-format", "mp4/mkv"].iter().map(OsString::from).collect()
     }
 
+    /// The bundled ffprobe.
+    pub fn ffprobe(&self) -> PathBuf {
+        self.ffmpeg_dir.join(if cfg!(windows) { "ffprobe.exe" } else { "ffprobe" })
+    }
+
     fn command(&self, args: Vec<OsString>, url: &str) -> Command {
         let mut c = Command::new(self.ytdlp());
         c.args(self.base_args()).args(args).arg("--").arg(url);
