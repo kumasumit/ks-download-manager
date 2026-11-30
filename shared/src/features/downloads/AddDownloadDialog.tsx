@@ -123,6 +123,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
     }
     setProbing(true);
     probeFor.current = u;
+    // The link the dialog was opened with is looked up at once; a typed one when it settles.
+    const wait = u === initialUrl ? 0 : 400;
     const timer = setTimeout(() => {
       api.probe(u).then(
         (p) => {
@@ -139,9 +141,9 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
           setProbing(false);
         },
       );
-    }, 400);
+    }, wait);
     return () => clearTimeout(timer);
-  }, [url, initialHeight]);
+  }, [url, initialUrl, initialHeight]);
 
   const add = async (start: boolean) => {
     setBusy(true);
@@ -171,7 +173,12 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={playlist ? "sm:max-w-2xl" : "sm:max-w-lg"}>
+      <DialogContent
+        className={playlist ? "sm:max-w-2xl" : "sm:max-w-lg"}
+        // A click or a focus move outside never closes it: what was filled in or typed
+        // would be lost. Only Close, Esc and the download buttons do.
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>{t("add.title")}</DialogTitle>
           <DialogDescription>{t("add.description")}</DialogDescription>

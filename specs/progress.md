@@ -61,6 +61,10 @@ Release (7 min 1 s; Mac 2 min 48 s, Windows 4 min 52 s) and CI passed. Installed
 
 For the owner's final test: typing a new name and choosing another folder in the Add dialog, full screen, and their own Chrome.
 
+## Add dialog closing (2026-11-30)
+
+The orchestrator's test of bfe2025 found the dialog closing after a keystroke in **File name**. Traced in a local build: the test tool's background typing is followed by a synthetic click outside the window (at -1, -33), and any outside click closed the dialog (a real one too). Now outside clicks and focus moves are ignored; Close, Esc and Download close it. A link given to the dialog is looked up without the 400 ms typing pause. New test `npm run test:dialog` (real Chrome, stand-in app; in CI on both systems; fails without the fix). In the fixed local build: typing and a click outside kept the dialog, a typed name and folder were used, Esc closed it.
+
 ## Open
 
 - **Owner's test of d7854b8** (2026-11-30): "add window tests work too", with the request to release the final `dev`. Not yet the approval of an exact commit and platforms.

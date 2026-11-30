@@ -1,0 +1,135 @@
+// The Add download dialog in a real browser (Chrome, driven over its DevTools protocol)
+// against Vite, with Tauri's commands stood in: what is typed survives a click outside and
+// the window losing the focus; only Close, Esc and Download close it. Needs Chrome
+// (`CHROME` names it); without one it is skipped, except in CI. No extra dependency.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+
+const CHROME =
+  process.env.CHROME ??
+  ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome"].find((p) => existsSync(p));
+const skip = !CHROME && !process.env.CI && "no Chrome here (set CHROME)";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const STAND_IN = `
+  const settings = { maxActive: 3, totalConnections: 64, perDownload: 8, speedLimit: null, folders: {}, preferMp4: false, language: "en", noticeSeen: true, clipboardPrefill: false, updateCheck: false, keepAwake: false, notify: false };
+  window.__calls = [];
+  let request = { url: "https://www.youtube.com/watch?v=x", height: 720 };
+  const answers = { list_downloads: [], list_queues: [], get_settings: settings, default_folder: "/Users/x/Downloads", category_folder: null, app_version: "0.5.0", update_status: null, active_downloads: { running: 0, notResumable: 0 },
+    probe_url: { kind: "video", name: "A clip.mkv", size: 900, resumable: true, category: "video", bestHeight: 1080, qualities: [{ height: 1080, width: 1920, size: 900 }, { height: 720, width: 1280, size: 500 }] } };
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
+  window.__TAURI_INTERNALS__ = { transformCallback: () => 1, unregisterCallback() {}, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+    invoke: async (cmd, args) => { window.__calls.push([cmd, args]); if (cmd === "take_add_request") { const r = request; request = null; return r; } if (cmd === "add_download") return { id: 1 }; return answers[cmd] ?? null; } };`;
+
+let server, chrome, profile, cdp, url;
+
+before(async () => {
+  if (skip) return;
+  server = await createServer({ root: fileURLToPath(new URL("../..", import.meta.url)), logLevel: "error", server: { port: 0 } });
+  await server.listen();
+  url = server.resolvedUrls.local[0];
+  profile = mkdtempSync(join(tmpdir(), "ksdm-dialog-"));
+  chrome = spawn(CHROME, ["--headless=new", "--mute-audio", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--no-first-run", "--window-size=1180,720", "about:blank"], { stdio: "ignore" });
+  const portFile = join(profile, "DevToolsActivePort");
+  for (let i = 0; i < 150 && !existsSync(portFile); i++) await sleep(200);
+  await sleep(300);
+  const port = readFileSync(portFile, "utf8").split("\n")[0];
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let n = 0;
+  const waiting = new Map();
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    waiting.get(m.id)?.(m);
+  };
+  cdp = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = ++n;
+      waiting.set(id, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)));
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+  await cdp("Page.enable");
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: STAND_IN });
+});
+
+after(async () => {
+  chrome?.kill("SIGKILL");
+  await server?.close();
+  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+});
+
+const js = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+const state = () => js(`({ open: !!document.querySelector("[role=dialog]"), name: document.getElementById("add-name")?.value })`);
+const until = async (expression) => {
+  for (let i = 0; i < 100; i++) {
+    if (await js(expression)) return;
+    await sleep(100);
+  }
+  assert.fail(`never: ${expression}`);
+};
+const clickAt = async (x, y) => {
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  await sleep(300);
+};
+const key = async (k, extra = {}) => {
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: k, ...extra });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: k });
+};
+
+/** A fresh page, whose first request opens the dialog, with the name typed into. */
+async function typed() {
+  await cdp("Page.navigate", { url });
+  await sleep(500);
+  await until(`document.getElementById("add-name")?.value === "A clip.mkv"`);
+  const [x, y] = await js(`(() => { const r = document.getElementById("add-name").getBoundingClientRect(); return [r.right - 8, r.y + r.height / 2]; })()`);
+  await clickAt(x, y);
+  for (const c of " mine") await key(c, { text: c });
+  await sleep(200);
+  assert.deepEqual(await state(), { open: true, name: "A clip.mkv mine" });
+}
+
+test("typing survives the window losing the focus and getting it back, and a click outside", { skip }, async () => {
+  await typed();
+  await js(`document.activeElement.blur(); window.dispatchEvent(new FocusEvent("blur"))`);
+  await sleep(300);
+  await js(`window.dispatchEvent(new FocusEvent("focus"))`);
+  await sleep(300);
+  assert.deepEqual(await state(), { open: true, name: "A clip.mkv mine" });
+  // Focus put outside the dialog, then clicks beside it: on the dimmed window and on the
+  // page itself (as a click that activates the window is delivered).
+  await js(`document.body.tabIndex = -1; document.body.focus()`);
+  await clickAt(100, 300);
+  await js(`document.documentElement.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: -1, clientY: -33 })); document.documentElement.click()`);
+  await sleep(300);
+  assert.deepEqual(await state(), { open: true, name: "A clip.mkv mine" });
+});
+
+test("Esc closes it without adding", { skip }, async () => {
+  await typed();
+  await key("Escape", { code: "Escape", windowsVirtualKeyCode: 27 });
+  await until(`!document.querySelector("[role=dialog]")`);
+  assert.equal(await js(`window.__calls.some((c) => c[0] === "add_download")`), false);
+});
+
+test("Close closes it without adding", { skip }, async () => {
+  await typed();
+  const [x, y] = await js(`(() => { const b = [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent.trim() === "Close"); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  await clickAt(x, y);
+  await until(`!document.querySelector("[role=dialog]")`);
+  assert.equal(await js(`window.__calls.some((c) => c[0] === "add_download")`), false);
+});
+
+test("Download adds it with the typed name, then closes", { skip }, async () => {
+  await typed();
+  await key("Enter", { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+  await until(`!document.querySelector("[role=dialog]")`);
+  const added = await js(`window.__calls.find((c) => c[0] === "add_download")[1]`);
+  assert.deepEqual([added.name, added.height], ["A clip.mkv mine", 720]);
+});

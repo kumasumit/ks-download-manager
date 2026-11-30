@@ -66,6 +66,7 @@ jobs:
       - run: npm run build
       - run: npm run test:lang
       - run: npm run test:ui
+      - run: npm run test:dialog
       - run: npm run test:extension
       - run: npm run build:extension
       # The unpacked extension, to load in Chrome for testing (not a release file).
@@ -169,6 +170,7 @@ jobs:
       - run: npm run build
       - run: npm run test:lang
       - run: npm run test:ui
+      - run: npm run test:dialog
       - run: npm run test:extension
       - run: npm run build:extension
       - name: Script tests

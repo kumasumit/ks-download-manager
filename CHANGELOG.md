@@ -13,6 +13,7 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ### Changed
 
+- The **Add download** window closes only with its close button, **Esc** or **Download**: a click outside no longer closes it and loses what you typed. A link it is opened with is looked up at once.
 - The MKV label in the list is now just **MKV**; where it plays is in its tooltip and the details panel. In a narrow window the list scrolls sideways instead of squeezing the names.
 - Suggested video file names no longer put "_" where the title has a character file names cannot hold (such as "|" or ":"); a space is used.
 - Every video added in the app has the quality menu, and **Download video with KS Download Manager** (right-click) now opens the **Add download** window instead of starting at once.
