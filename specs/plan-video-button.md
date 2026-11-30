@@ -9,6 +9,8 @@ tags: [plan, extension, video, overlay]
 
 **Status:** approved by the owner, 2026-11-29. Their words: "just add a widget on video from free streaming sites like youtube", and "I like the UI, don't change the ks-download-manager UI". Made by Claude Opus 5.5 · medium effort in the KS-Suite orchestrator session. Reference for expected behaviour only (clean-room rule): Internet Download Manager, listed in the private `references.md`.
 
+**V1 and V6 are replaced by [plan-video-quality.md](plan-video-quality.md)** (owner, 2026-11-30).
+
 ## Problem
 
 Production v0.4.1 shows one floating **Download** button at the bottom right of YouTube watch pages, not on the video, and the owner sees no button at all. Users expect a small **Download** button on the playing video itself.
@@ -58,3 +60,4 @@ Other sites, stream sniffing, paid or DRM-protected services, screen recording, 
 - 2026-11-29, Claude Opus 5.5 · medium: first draft (every site, stream detection).
 - 2026-11-29, Claude Opus 5.5 · medium: narrowed by the owner to free streaming sites like YouTube; desktop interface unchanged; approved.
 - 2026-11-29, Claude Opus 5.5 · medium: no quality list on the button (one click, best available), to keep the app's existing "no quality picker" rule; no new message field.
+- 2026-11-30: V1 and V6 replaced by [plan-video-quality.md](plan-video-quality.md), approved by the owner.

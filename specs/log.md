@@ -1,3 +1,7 @@
+# 2026-11-30
+
+* **Creation**: [Quality list and Add dialog for the video button](plan-video-quality.md), approved by the owner on 2026-11-30; pointers in [video button plan](plan-video-button.md), [video downloads](video-playlists.md), [extension](extension.md) and `docs/decisions-stage5.md`.
+
 # 2026-11-29
 
 * **Update**: [video downloads](video-playlists.md): a crashing challenge solver is reported as an out-of-date component, so the update is offered.
