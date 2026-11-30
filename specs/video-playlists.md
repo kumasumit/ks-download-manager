@@ -12,17 +12,15 @@ tags: [video, playlists, quality]
 - For a playlist: see the list of entries with title, duration and thumbnail, choose quality once for all, and start. Every entry is selected when the list opens, so downloading the whole playlist needs no ticking at all.
 - A **Select all** box at the top of the list ticks or unticks every entry in one click, with a count beside it ("42 of 42 selected"). Individual boxes are only for leaving videos out. Shift-click selects a range.
 - Choose format per download: video (resolution choice) or audio only.
-- Or skip the choice: with **Always get the best available quality** on, the app picks the best version itself. See [Best available quality](#best-available-quality).
 - Each playlist entry appears as its own row in the download list, grouped under the playlist name, saved to a folder named after the playlist, with an optional number prefix to keep the order.
 - Pause, resume and retry work per entry and for the whole playlist. Entries that are unavailable (private, removed, region-blocked) are marked and skipped, without stopping the rest.
 
 ## Best available quality
-One setting, **Always get the best available quality** (Settings → Downloads), on by default. It covers video, audio and images.
+No setting: the app always starts at the best available quality. The Add dialog's quality menu starts at Best available, and the playlist picker starts without asking ([plan-video-quality.md](plan-video-quality.md), Q6). (An earlier draft named an 'Always get the best available quality' switch; it was never built and is not planned.)
 
 - **Video:** the highest resolution the site offers for that video, then the highest frame rate, then the highest bitrate, joined with the best audio stream. No resolution question is asked.
 - **Audio only:** the highest-bitrate audio stream, kept in the format the site serves. It is not re-encoded, because converting cannot add quality and usually loses some.
 - **Images:** when a site offers the same image in several sizes, the original or largest one, never a preview or thumbnail. A direct link to an image file downloads that file as it is.
-- **Where it shows:** the setting decides only what is pre-selected in the Add dialog's quality menu and lets the playlist picker start without asking; with it off, the menu starts empty and Download waits for a choice ([plan-video-quality.md](plan-video-quality.md), Q6).
 - **Honest limits:** "best" means the best version the site gives to a visitor who is not signed in. Formats behind a sign-in, a paid tier or DRM are not included (see Limits). Best quality also means the largest files and the longest downloads.
 - **If the best version fails** (removed or blocked part-way), the download is marked failed with the reason. The app does not quietly fall back to a lower quality.
 

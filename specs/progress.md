@@ -41,7 +41,7 @@ For the owner's short test: this build with the DEV extension in their own Chrom
 
 ## Quality list and Add dialog (2026-11-30)
 
-Built: Q1 to Q5 and Q7 to Q10 of [the plan](plan-video-quality.md). Q6 is open: the setting **Always get the best available quality** was never built, so the menu starts at Best available (asked the orchestrator; criterion 5 not met).
+Built: Q1 to Q10 of [the plan](plan-video-quality.md). Q6 (orchestrator, 2026-11-30): no setting; the menu starts at Best available.
 
 Sizes: a playlist (HLS) stream states only its peak bitrate, so its size is that of the direct stream with the same height, frame rate and codec, else "size unknown" (YouTube watch page, 480p: 59.0 MB listed, 59.4 MB downloaded). Vimeo and Dailymotion show "size unknown". Vertical videos list their heights (a Short shows 1920p, 1280p …).
 
@@ -49,7 +49,6 @@ Verified with a local DEV build: list on a YouTube video (keys, mouse, Esc, outs
 
 ## Open
 
-- Q6, the best-quality setting (above).
 - A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
 
 - **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.

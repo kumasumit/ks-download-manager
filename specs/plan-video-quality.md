@@ -20,7 +20,7 @@ tags: [plan, extension, video, quality]
 | Q3 | **A choice opens the app:** picking a quality sends `video` with the address and the chosen **height** (a number from that address's lookup, never a format string). The app window comes to the front and opens its existing **Add download** dialog, filled in with the name, the default save folder and the chosen quality. The user can change the name, the folder (with the existing folder picker) and the quality there; **Download** starts it; **Cancel** adds nothing. |
 | Q4 | **The Add dialog's one change:** for a single video, the "Best available quality" line becomes a quality menu with the same entries as Q1. The rest of the window (layout, folder field, buttons, list, toolbar) doesn't change. Pasted links and right-click **Download video with KS Download Manager** get the same menu. |
 | Q5 | **The format for a chosen height:** `-f "bv*[height<=H]+ba/b[height<=H]" -S res,fps,br`; for Best available, today's `-f "bv*+ba/b"`. Merging, MP4 or MKV, file names and "no quiet fallback" stay as they are. If the chosen height has gone when it runs, the download fails with "This quality is no longer offered", with no lower quality chosen silently. |
-| Q6 | **"Always get the best available quality"** (on by default) now decides only what is pre-selected: with it on, the Add dialog's menu starts at Best available and the playlist picker starts without asking, as today. With it off, the menu starts empty and **Download** waits for a choice. The video button always shows its list, because the user opened it to choose. |
+| Q6 | **No new setting.** The app has no "Always get the best available quality" switch (it was only in the spec), and none is added, so Settings stays as it is. The Add dialog's menu always starts at Best available, and the playlist picker starts without asking, as today. The video button always shows its list, because the user opened it to choose. |
 | Q7 | **Unchanged:** playlists (best available for every entry), image buttons, X images, right-click on links (it now opens the Add dialog with the menu, Q4), browser downloads, the toolbar popup and its switches. |
 | Q8 | **When the lookup fails** (sign-in needed, blocked, DRM, not a video), the list shows the same message the Add dialog shows today, with no qualities. **Open in app** still opens the Add dialog with that message. Nothing downloads. |
 | Q9 | **Security:** the lookup reply reaches only the closed shadow root; a web page can't read the list, press it, or send `video-lookup` (trusted clicks only, no page messages). The app checks the address again on every message and accepts only a height its own lookup returned for that address. No new extension permission. Only the address goes to the app, as today. |
@@ -32,12 +32,12 @@ tags: [plan, extension, video, quality]
 2. Each listed size is within 10% of the downloaded file's size when the site gives sizes; "size unknown" otherwise.
 3. Picking `720p` brings the app forward with the Add dialog showing the title, the default folder and 720p. A changed name and folder are used, the file is 720p, and **Cancel** adds nothing.
 4. Best available downloads the same file as today.
-5. With "Always get the best available quality" off, the Add dialog waits for a quality choice.
-6. A web page can't open the list, read it, or send `video-lookup`; a height the lookup didn't return is refused by the app (tests).
-7. Vimeo and Dailymotion work the same way; on a site not on the list, no button appears.
-8. Apart from the Add dialog's quality menu, the app looks and behaves as before.
+5. A web page can't open the list, read it, or send `video-lookup`; a height the lookup didn't return is refused by the app (tests).
+6. Vimeo and Dailymotion work the same way; on a site not on the list, no button appears.
+7. Apart from the Add dialog's quality menu, the app looks and behaves as before.
 
 ## Version history
 
 - 2026-11-30, Claude Opus 5.5 · medium: first draft, from the owner's request in the ks-download-manager session.
 - 2026-11-30: approved by the owner; the button and the list are released together.
+- 2026-11-30, Claude Opus 5.5 · medium: Q6, no new setting; the menu always starts at Best available (the switch never existed in the app).
