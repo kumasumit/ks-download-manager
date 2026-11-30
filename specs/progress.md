@@ -55,17 +55,17 @@ Built QB1 to QB9 of [the plan](plan-quality-badge.md). Tests: labels, sorting wi
 
 DEV builds now compile without link-time optimisation. Warm run 46341841221: Mac job 2 min 14 s (installable 2 min 39 s after start), Windows 5 min 16 s, whole run with checks 7 min 33 s.
 
-
-- A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
-
-- **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.
-- Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
-- Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
-- DEV build time against the 5-minute target (see above).
-- DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
-
 ## Final DEV build d7854b8 (2026-11-30, run 46342906306)
 
 Release (7 min 1 s; Mac 2 min 48 s, Windows 4 min 52 s) and CI passed. Installed on the owner's Mac (the DEV extension is unchanged since 8788979). In the installed app: the two videos downloaded earlier got their quality after the first start (240p, 4K); a Short picked from the video's list opened the Add dialog and downloaded, showing 1080p (1080 × 1920) as badge, column and details line; the Quality column sorted both ways.
 
 For the owner's final test: typing a new name and choosing another folder in the Add dialog, full screen, and their own Chrome.
+
+## Open
+
+- A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
+- **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.
+- Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
+- Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
+- DEV build time against the 5-minute target (see above).
+- DEV file names do not carry ks-utility's `-dev+<commit>` version yet.
