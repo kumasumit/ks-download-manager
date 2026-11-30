@@ -64,9 +64,9 @@ For the owner's final test: typing a new name and choosing another folder in the
 ## Open
 
 - **Owner's test of d7854b8** (2026-11-30): "add window tests work too", with the request to release the final `dev`. Not yet the approval of an exact commit and platforms.
-- **Next DEV candidate** (pushed after that report): the video's list and the Add dialog's menu name a quality by the badge's rule (QB3, orchestrator 2026-11-30), so a Short reads 1080p everywhere; the download still filters on the format's real height. Where two formats get one name (a Short's 608 × 1080 and 480 × 854 are both 480p) only the higher one is listed. Re-check: a Short's list and menu.
+- **DEV candidate 7050be8** (run 46346162574, release and CI passed; installed, extension folder updated): a Short's list reads 1080p downwards with the installed app. the video's list and the Add dialog's menu name a quality by the badge's rule (QB3, orchestrator 2026-11-30), so a Short reads 1080p everywhere; the download still filters on the format's real height. Where two formats get one name (a Short's 608 × 1080 and 480 × 854 are both 480p) only the higher one is listed. The owner's re-check: a Short's list.
 - A changed file name or folder from the dialog, full screen, an embedded player and a Short with the list in the owner's Chrome.
-- **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried.
+- **Release blocker:** the macOS check fix (ks-utility `da1b867`) works in the DEV build but has no ks-utility tag yet; a release run of it is untried. ks-utility (2026-11-30) needs the owner's approval to tag it, as v0.21.0 at that commit or later with newer work.
 - Not reported by name: the button on vimeo.com pages and on Dailymotion in the owner's Chrome.
 - Windows: the owner's hands-on test on a real Windows machine (Windows stays beta until then).
 - DEV build time against the 5-minute target (see above).

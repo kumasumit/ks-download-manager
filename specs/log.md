@@ -1,5 +1,6 @@
 # 2026-11-30
 
+* **Update**: [progress](progress.md): DEV candidate 7050be8 installed; the release waits for a ks-utility tag.
 * **Update**: [progress](progress.md): quality names in the list and menu follow the badge's rule.
 * **Update**: [progress](progress.md): the final DEV build d7854b8 is installed and checked.
 * **Update**: [progress](progress.md): quality badge and column built; DEV build times with the faster compile setting.
