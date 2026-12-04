@@ -1,12 +1,12 @@
 // The toolbar popup: whether the app answers, a newer version if the app found one, the
 // image button for the current site (opt-in per site), the hand-off of browser downloads
 // (on unless switched off), and what happened to the last browser download.
-import { applyTheme } from "ks-utility";
+import { applyTheme, createThemeStore } from "ks-utility";
 import { isNewer, RELEASES, type Reply } from "./messages";
 import { X_HOSTS } from "./site-rules";
 
 // The popup follows the system light or dark setting (ks-utility applyTheme sets data-theme).
-applyTheme("system");
+applyTheme(createThemeStore({ load: () => "system", save: () => {} }));
 
 const t = (key: string, sub?: string | string[]) => chrome.i18n.getMessage(key, sub);
 
