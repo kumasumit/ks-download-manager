@@ -45,6 +45,7 @@ test("Dailymotion's unnamed player frame takes the video only from a Dailymotion
   assert.equal(unnamedPlayerVideo("https://news.example/article"), null);
 });
 
+// issue: DM-001
 test("listed sites' non-video pages and live or list players get no button, while other sites use their playing video link", () => {
   for (const href of [
     "https://www.netflix.com/watch/80100172",
@@ -92,6 +93,7 @@ test("listed sites' non-video pages and live or list players get no button, whil
   assert.equal(resolvedVideoUrl("https://example.com/empty", "", false), null);
 });
 
+// issue: DM-001
 test("the manifest runs the button on all http(s) pages, in embedded players too, with no new permission", () => {
   const manifest = JSON.parse(file("manifest.json"));
   const entry = manifest.content_scripts.find((c: { js: string[] }) => c.js.includes("video.js"));

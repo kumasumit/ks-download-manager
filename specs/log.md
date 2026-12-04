@@ -1,5 +1,6 @@
 # 2026-12-04
 
+* **Creation**: [Issues](issues.md) ledger added with `DM-001` and regression-test markers.
 * **Update**: `ks-utility` pin moved to `v0.23.1`; [extension](extension.md): removed the video button domain allowlist so any site with a playing `<video>` gets the button while keeping canonical page rules for listed sites, and added direct stream lookup + browser header forwarding for unlisted video streams (for `0.5.1`).
 
 # 2026-11-30

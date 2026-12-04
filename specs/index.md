@@ -6,6 +6,7 @@ okf_version: "0.2"
 
 * [Build stages](stages.md) - The nine build stages, what each delivers, and the checks that must pass before a stage is committed.
 * [Progress](progress.md) - The app's checkpoint: the current cycle, what was found, what is verified and what is open.
+* [Issues](issues.md) - The ledger of KS Download Manager's issues, each with its ID, when it was found, its fix and the regression test that keeps it fixed.
 * [Per-platform optimization plan](plan-per-platform.md) - Approved plan for making the macOS and Windows builds each the best on its OS, released together under one version.
 * [Download button on videos from free streaming sites](plan-video-button.md) - Approved by the owner on 2026-11-29: a Download button on the playing video on free streaming sites such as YouTube, with the desktop app's interface unchanged.
 * [Quality list and Add dialog for the video button](plan-video-quality.md) - Approved by the owner on 2026-11-30: the on-video Download button lists the qualities with their sizes and the file name, and the choice opens the app's Add dialog to edit the name and folder.
