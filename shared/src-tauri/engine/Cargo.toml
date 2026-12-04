@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 # First-party shared utilities (KS-Suite), the same commit as in src-tauri/Cargo.toml.
-ks-utility = { git = "https://github.com/kumasumit/ks-utility", tag = "v0.23.1" }
+ks-utility = { git = "https://github.com/kumasumit/ks-utility", rev = "f4c6ed700497da7a965b60f91f08151997996f80" }
 # HTTP/1.1 only (no http2 feature), rustls TLS, no decompression features:
 # byte offsets must match the file exactly.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }

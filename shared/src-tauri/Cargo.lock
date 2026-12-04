@@ -2155,7 +2155,7 @@ dependencies = [
 [[package]]
 name = "ks-utility"
 version = "0.0.0"
-source = "git+https://github.com/kumasumit/ks-utility?tag=v0.23.1#954810d4302af3d36ef418ed47f1d8dd2be779da"
+source = "git+https://github.com/kumasumit/ks-utility?rev=f4c6ed700497da7a965b60f91f08151997996f80#f4c6ed700497da7a965b60f91f08151997996f80"
 
 [[package]]
 name = "ksdm-mac"
