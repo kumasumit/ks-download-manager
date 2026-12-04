@@ -34,6 +34,9 @@ pub struct Settings {
     /// Interface language: "system" (follow the system), "en" or "hi". Anything else
     /// reads as "system" (specs/ui.md, "Languages").
     pub language: String,
+    /// Colour theme: "system" (the starting value, follows the OS live), "light" or "dark"
+    /// (ks-utility's `theme`). Anything else reads as "system".
+    pub theme: String,
     /// The first-run notice (the user's responsibility, no DRM bypass) was accepted.
     pub notice_seen: bool,
     /// Add download fills in a web link from the clipboard. Off: the clipboard is never
@@ -84,6 +87,7 @@ impl Default for Settings {
             folders: Folders::default(),
             prefer_mp4: false,
             language: "system".into(),
+            theme: "system".into(),
             notice_seen: false,
             clipboard_prefill: true,
             update_check: true,
@@ -102,6 +106,9 @@ impl Settings {
         self.speed_limit = self.speed_limit.filter(|l| *l > 0);
         if !matches!(self.language.as_str(), "system" | "en" | "hi") {
             self.language = "system".into();
+        }
+        if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
+            self.theme = "system".into();
         }
         for f in [&mut self.folders.video, &mut self.folders.audio, &mut self.folders.images, &mut self.folders.other] {
             if f.as_deref().is_some_and(|s| s.trim().is_empty()) {
@@ -179,6 +186,7 @@ mod tests {
             folders: Folders { video: Some("  ".into()), ..Folders::default() },
             prefer_mp4: false,
             language: "fr".into(),
+            theme: "neon".into(),
             notice_seen: true,
             clipboard_prefill: false,
             update_check: false,
@@ -187,7 +195,10 @@ mod tests {
         }
         .checked();
         assert_eq!((s.max_active, s.total_connections, s.per_download, s.speed_limit), (1, MAX_TOTAL_CONNECTIONS, 32, None));
-        assert_eq!((s.folders.video, s.language.as_str()), (None, "system"));
+        assert_eq!((s.folders.video, s.language.as_str(), s.theme.as_str()), (None, "system", "system"));
+        for kept in ["system", "light", "dark"] {
+            assert_eq!(Settings { theme: kept.into(), ..Settings::default() }.checked().theme, kept);
+        }
         assert_eq!(Settings { language: "hi".into(), ..Settings::default() }.checked().language, "hi");
         // Older files without a field get its default.
         let partial: OnDisk = serde_json::from_str(r#"{"version":1,"settings":{"maxActive":2}}"#).unwrap();

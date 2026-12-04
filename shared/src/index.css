@@ -2,8 +2,11 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Theme follows the system setting through CSS alone, so there is no flash at startup. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* The theme is the app's own palettes under [data-theme] (Settings, Appearance, Theme: System
+   default, Light or Dark; ks-utility's applyTheme sets the attribute and follows the system
+   live). Until the script has run, the system setting picks the palette through CSS alone, so
+   there is no flash at startup. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -48,7 +51,8 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+:root[data-theme="light"] {
     color-scheme: light;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -84,8 +88,45 @@
     --sidebar-ring: oklch(0.52 0.13 235);
 }
 
+/* Dark palette: chosen by the user, or by the system while the choice is System default
+   (before the script has set data-theme). */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --background: oklch(0.17 0.005 250);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.7 0.12 230);
+    --primary-foreground: oklch(0.17 0.005 250);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.75 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.76 0.15 22);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.7 0.12 230);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.2 0.006 250);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.7 0.12 230);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.7 0.12 230);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     color-scheme: dark;
     --background: oklch(0.17 0.005 250);
     --foreground: oklch(0.985 0 0);

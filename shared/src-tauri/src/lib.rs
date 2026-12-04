@@ -171,8 +171,29 @@ fn get_settings(m: Downloads<'_>) -> Settings {
 }
 
 #[tauri::command]
-fn set_settings(m: Downloads<'_>, settings: Settings) -> Result<Settings, msg::Msg> {
-    m.inner().set_settings(settings)
+fn set_settings(app: AppHandle, m: Downloads<'_>, settings: Settings) -> Result<Settings, msg::Msg> {
+    let saved = m.inner().set_settings(settings)?;
+    set_window_theme(&app, &saved.theme);
+    Ok(saved)
+}
+
+/// The window's own theme (title bar, native controls and its background before the page
+/// paints) for the saved choice: "light" and "dark" force it, "system" follows the OS.
+fn set_window_theme(app: &AppHandle, choice: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_theme(window_theme(choice));
+        let shown = window_theme(choice).or_else(|| window.theme().ok()).unwrap_or(Theme::Light);
+        let _ = window.set_background_color(Some(background(shown)));
+    }
+}
+
+/// Tauri's `set_theme` argument for a saved choice: `None` follows the system.
+fn window_theme(choice: &str) -> Option<Theme> {
+    match choice {
+        "light" => Some(Theme::Light),
+        "dark" => Some(Theme::Dark),
+        _ => None,
+    }
 }
 
 /// The save folder the Add dialog starts with for a category.
@@ -570,7 +591,9 @@ pub fn run() {
 
             // The main window starts hidden (tauri.conf.json) so it never flashes white in dark mode.
             if let Some(window) = app.get_webview_window("main") {
-                let theme = window.theme().unwrap_or(Theme::Light);
+                let choice = app.state::<Arc<Manager>>().settings().theme;
+                let _ = window.set_theme(window_theme(&choice));
+                let theme = window_theme(&choice).or_else(|| window.theme().ok()).unwrap_or(Theme::Light);
                 window.set_background_color(Some(background(theme)))?;
                 // The DEV build says so in its title bar too (its name and icon already do).
                 #[cfg(feature = "dev")]
@@ -668,5 +691,19 @@ mod bar_tests {
         // A failure not yet seen: red, with the others' progress, or full when none run.
         assert_eq!(bar(&t(1, 50, 200, 0), true, true), Bar::Error(Some(25)));
         assert_eq!(bar(&t(0, 0, 0, 0), true, true), Bar::Error(Some(100)));
+    }
+}
+
+#[cfg(test)]
+mod theme_tests {
+    use super::{Theme, background, window_theme};
+
+    #[test]
+    fn the_window_follows_the_saved_theme_choice() {
+        assert_eq!(window_theme("light"), Some(Theme::Light));
+        assert_eq!(window_theme("dark"), Some(Theme::Dark));
+        assert_eq!(window_theme("system"), None, "None lets the window follow the system");
+        assert_eq!(window_theme("anything else"), None);
+        assert_ne!(background(Theme::Dark), background(Theme::Light));
     }
 }

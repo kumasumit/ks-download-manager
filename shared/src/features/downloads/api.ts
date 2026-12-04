@@ -17,6 +17,8 @@ export interface Settings {
   preferMp4: boolean;
   /** "system", "en" or "hi". */
   language: string;
+  /** "system" (the starting value), "light" or "dark". */
+  theme: string;
   /** The first-run notice was accepted. */
   noticeSeen: boolean;
   /** Add download fills in a link from the clipboard (on by default). */

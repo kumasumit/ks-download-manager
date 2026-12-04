@@ -431,6 +431,9 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+    # The in-app update key (environment production); without it the release is unsigned and says so.
+    secrets:
+      KS_UPDATE_KEY: ${{ secrets.KS_UPDATE_KEY }}
     with:
       tag: ${{ needs.check.outputs.tag }}
       version: ${{ needs.check.outputs.version }}
