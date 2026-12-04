@@ -4,6 +4,13 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-04
+
+### Changed
+
+- The **Download video** button now appears on any website with a playing video, not only the six listed streaming sites: YouTube, Vimeo, Dailymotion, TED, Internet Archive and Twitch keep their canonical page rules, while other sites use the playing `<video>` stream (with browser headers when needed) or fall back to the page address.
+- Moved `ks-utility` to `v0.23.1`.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added
