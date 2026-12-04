@@ -40,26 +40,10 @@ export const YOUTUBE_LINK_PATTERNS = [
   "https://youtu.be/*",
 ];
 
-// ---- The video button: free streaming sites -------------------------------------------
+// ---- The video button: streaming sites and playing videos -------------------------------
 
-/** The pages the video button runs on, embedded players included (manifest.json lists the
- * same). Only free sites whose videos the app's yt-dlp reads without signing in. */
-export const VIDEO_MATCHES = [
-  "https://www.youtube.com/*",
-  "https://m.youtube.com/*",
-  "https://youtube.com/*",
-  "https://www.youtube-nocookie.com/embed/*",
-  "https://vimeo.com/*",
-  "https://player.vimeo.com/video/*",
-  "https://www.dailymotion.com/*",
-  "https://geo.dailymotion.com/*",
-  "https://www.ted.com/*",
-  "https://embed.ted.com/*",
-  "https://archive.org/*",
-  "https://www.twitch.tv/*",
-  "https://clips.twitch.tv/*",
-  "https://player.twitch.tv/*",
-];
+/** The pages the video button runs on (manifest.json lists the same). */
+export const VIDEO_MATCHES = ["https://*/*", "http://*/*"];
 
 type PageRule = (u: URL, path: string[]) => string | null;
 
@@ -112,6 +96,26 @@ export const isUnnamedPlayer = (href: string) => /^https:\/\/geo\.dailymotion\.c
 
 export const unnamedPlayerVideo = (tabHref: string) => (/^https:\/\/www\.dailymotion\.com\//.test(tabHref) ? videoPageUrl(tabHref) : null);
 
+/** True when `href` is on one of the listed streaming sites with canonical page rules. */
+export function isListedVideoHost(href: string): boolean {
+  try {
+    const u = new URL(href);
+    return (u.protocol === "https:" || u.protocol === "http:") && Object.hasOwn(PAGES, u.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function cleanHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw || raw.length > 2048) return null;
+  try {
+    const u = new URL(raw);
+    return (u.protocol === "https:" || u.protocol === "http:") && u.username === "" && u.password === "" ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The address to send for the video on this page (or in this embedded player), or null
  * when the page is not a single video on one of the listed sites. */
 export function videoPageUrl(href: string): string | null {
@@ -122,8 +126,24 @@ export function videoPageUrl(href: string): string | null {
     return null;
   }
   if (u.protocol !== "https:") return null;
-  const rule = PAGES[u.hostname.toLowerCase()];
+  const host = u.hostname.toLowerCase();
+  const rule = Object.hasOwn(PAGES, host) ? PAGES[host] : undefined;
   return rule ? rule(u, u.pathname.split("/").filter(Boolean)) : null;
+}
+
+/**
+ * The address to send for a visible `<video>` element. Listed sites keep their canonical
+ * page rules; any other `http(s)` site uses the video's own `http(s)` media link when it
+ * has one, else the page address when the element has an active/non-HTTP source (such as
+ * `blob:` from MSE/HLS).
+ */
+export function resolvedVideoUrl(pageHref: string, mediaSrc?: string | null, active = false): string | null {
+  if (isListedVideoHost(pageHref)) return videoPageUrl(pageHref);
+  const page = cleanHttpUrl(pageHref);
+  if (!page) return null;
+  const direct = cleanHttpUrl(mediaSrc);
+  if (direct) return direct;
+  return active ? page : null;
 }
 
 // ---- X (x.com, twitter.com) ------------------------------------------------------------

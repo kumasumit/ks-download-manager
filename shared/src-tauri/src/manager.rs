@@ -207,11 +207,11 @@ enum Source {
     Video(VideoProgress),
 }
 
-/// Looked-up videos or playlists, by link: [`PLAYLISTS_KEPT`] at most, for
-/// [`PLAYLIST_FRESH`].
-type Kept = Mutex<HashMap<String, (Instant, VideoInfo)>>;
+/// Looked-up videos, playlists or pending request headers, by link: [`PLAYLISTS_KEPT`]
+/// at most, for [`PLAYLIST_FRESH`].
+type Kept<T = VideoInfo> = Mutex<HashMap<String, (Instant, T)>>;
 
-fn keep(cache: &Kept, url: &str, info: VideoInfo) {
+fn keep<T>(cache: &Kept<T>, url: &str, info: T) {
     let mut kept = cache.lock().unwrap_or_else(|e| e.into_inner());
     kept.retain(|_, (at, _)| at.elapsed() < PLAYLIST_FRESH);
     while kept.len() >= PLAYLISTS_KEPT {
@@ -221,9 +221,52 @@ fn keep(cache: &Kept, url: &str, info: VideoInfo) {
     kept.insert(url.to_owned(), (Instant::now(), info));
 }
 
-fn kept(cache: &Kept, url: &str) -> Option<VideoInfo> {
+fn kept<T: Clone>(cache: &Kept<T>, url: &str) -> Option<T> {
     let kept = cache.lock().unwrap_or_else(|e| e.into_inner());
     kept.get(url).filter(|(at, _)| at.elapsed() < PLAYLIST_FRESH).map(|(_, i)| i.clone())
+}
+
+fn take_kept<T>(cache: &Kept<T>, url: &str) -> Option<T> {
+    let mut kept = cache.lock().unwrap_or_else(|e| e.into_inner());
+    kept.retain(|_, (at, _)| at.elapsed() < PLAYLIST_FRESH);
+    kept.remove(url).map(|(_, i)| i)
+}
+
+fn to_request_headers(url: &str, browser: Option<crate::handoff::BrowserHeaders>) -> Option<engine::RequestHeaders> {
+    browser
+        .map(|b| engine::RequestHeaders {
+            cookie: b.cookie.filter(|c| !c.is_empty()),
+            cookie_host: url_host(url),
+            referer: b.referer,
+            user_agent: b.user_agent,
+        })
+        .filter(|h| !h.is_empty())
+}
+
+fn video_choices_reply(video: VideoInfo) -> crate::handoff::Reply {
+    use crate::handoff::{Reply, VideoChoices};
+    let best_size = video.best_height.and_then(|h| video.qualities.iter().find(|q| q.height == h)).map_or(video.size, |q| q.size);
+    let mut reply = Reply::ok(None);
+    reply.video = Some(Box::new(VideoChoices {
+        title: video.title.chars().take(300).collect(),
+        best: video.best_height,
+        best_size,
+        qualities: video.qualities.into_iter().take(40).collect(),
+    }));
+    reply
+}
+
+fn file_choices_reply(info: &ProbeInfo) -> crate::handoff::Reply {
+    use crate::handoff::{Reply, VideoChoices};
+    let title = sanitize_file_name(&name_with_type(&info.file_name, info.content_type.as_deref()));
+    let mut reply = Reply::ok(None);
+    reply.video = Some(Box::new(VideoChoices {
+        title: title.chars().take(300).collect(),
+        best: None,
+        best_size: info.size,
+        qualities: Vec::new(),
+    }));
+    reply
 }
 
 /// What a link turned out to be when it was looked up.
@@ -269,6 +312,8 @@ pub struct Manager {
     /// identification, by download ID. In memory only, never saved: after a restart such a
     /// download resumes without them (specs/extension.md, "Browser downloads").
     browser_headers: Mutex<HashMap<u64, engine::RequestHeaders>>,
+    /// Browser headers waiting while the user confirms a direct video link in the Add dialog.
+    pending_headers: Kept<engine::RequestHeaders>,
     video: Mutex<Option<Arc<Tools>>>,
     settings_file: PathBuf,
     settings: Mutex<Settings>,
@@ -419,6 +464,7 @@ impl Manager {
             events,
             probes: Mutex::new(HashMap::new()),
             browser_headers: Mutex::new(HashMap::new()),
+            pending_headers: Mutex::new(HashMap::new()),
             video: Mutex::new(None),
             settings_file,
             budget: ConnectionBudget::new(s.total_connections),
@@ -667,7 +713,10 @@ impl Manager {
         if let Some(p) = fresh {
             return Ok(p);
         }
-        let found = self.lookup(url).await?;
+        let found = match kept(&self.pending_headers, url) {
+            Some(h) => self.lookup_with(url, &h).await?,
+            None => self.lookup(url).await?,
+        };
         self.probes().insert(url.to_owned(), (Instant::now(), found.clone()));
         Ok(found)
     }
@@ -717,10 +766,16 @@ impl Manager {
     /// be paused.
     pub async fn probe(&self, url: &str) -> Result<ProbeView, Msg> {
         let url = url.trim();
-        // A video already looked up (for the list on the video) is shown at once.
-        let found = match self.kept_video(url) {
-            Some(video) => Lookup::Video(video),
-            None => self.lookup(url).await.map_err(|(m, _)| m)?,
+        // A video or direct stream already looked up for the extension button is shown at once.
+        let found = if let Some(video) = self.kept_video(url) {
+            Lookup::Video(video)
+        } else if let Some((_, cached)) = self.probes().get(url) {
+            cached.clone()
+        } else {
+            match kept(&self.pending_headers, url) {
+                Some(h) => self.lookup_with(url, &h).await.map_err(|(m, _)| m)?,
+                None => self.lookup(url).await.map_err(|(m, _)| m)?,
+            }
         };
         self.probes().insert(url.to_owned(), (Instant::now(), found.clone()));
         Ok(match found {
@@ -946,6 +1001,7 @@ impl Manager {
         let folder = files::check_folder(folder)?;
         let suggested = name_with_type(&info.file_name, info.content_type.as_deref());
         let name = sanitize_file_name(if name.trim().is_empty() { &suggested } else { name });
+        let pending_headers = take_kept(&self.pending_headers, url);
         let record = {
             let mut inner = self.lock();
             let taken = |p: &Path| inner.records.iter().any(|r| r.path == p);
@@ -977,6 +1033,9 @@ impl Manager {
             self.save(&inner);
             record
         };
+        if let Some(h) = pending_headers {
+            self.browser_headers.lock().unwrap_or_else(|e| e.into_inner()).insert(record.id, h);
+        }
         self.events.changed(&record);
         if start {
             self.resume(record.id)?;
@@ -1040,30 +1099,56 @@ impl Manager {
     }
 
     /// The title and qualities of a video page, for the extension's list. Nothing is added.
+    #[cfg(test)]
     pub async fn video_lookup(&self, url: &str) -> crate::handoff::Reply {
-        use crate::handoff::{Reply, VideoChoices};
-        match self.video_info(url.trim()).await {
-            Err(code) => Reply::err(&code),
-            Ok(video) => {
-                let best_size = video.best_height.and_then(|h| video.qualities.iter().find(|q| q.height == h)).map_or(video.size, |q| q.size);
-                let mut reply = Reply::ok(None);
-                reply.video = Some(Box::new(VideoChoices {
-                    title: video.title.chars().take(300).collect(),
-                    best: video.best_height,
-                    best_size,
-                    qualities: video.qualities.into_iter().take(40).collect(),
-                }));
-                reply
-            }
+        self.video_lookup_with(url, None).await
+    }
+
+    /// Like [`Manager::video_lookup`], optionally carrying browser headers for a direct
+    /// `<video>` stream from an unlisted site.
+    pub async fn video_lookup_with(&self, url: &str, browser: Option<crate::handoff::BrowserHeaders>) -> crate::handoff::Reply {
+        use crate::handoff::Reply;
+        let url = url.trim();
+        if let Some(video) = self.kept_video(url) {
+            return video_choices_reply(video);
+        }
+        let headers = to_request_headers(url, browser);
+        if let Some(h) = &headers {
+            keep(&self.pending_headers, url, h.clone());
+            return match self.lookup_with(url, h).await {
+                Ok(Lookup::Video(video)) => video_choices_reply(video),
+                Ok(Lookup::File(info)) => {
+                    self.probes().insert(url.to_owned(), (Instant::now(), Lookup::File(info.clone())));
+                    file_choices_reply(&info)
+                }
+                Ok(Lookup::Playlist(_)) => Reply::err("playlist"),
+                Err((message, _)) => Reply::err(message.0.code()),
+            };
+        }
+        match self.lookup_video(url).await {
+            Ok(Lookup::Video(video)) => video_choices_reply(video),
+            Ok(Lookup::File(info)) => file_choices_reply(&info),
+            Ok(Lookup::Playlist(_)) => Reply::err("playlist"),
+            Err((message, _)) if message.0.code() == "error.webPage" => match engine::probe(url).await {
+                Ok(info) if !info.is_web_page() => {
+                    self.probes().insert(url.to_owned(), (Instant::now(), Lookup::File(info.clone())));
+                    file_choices_reply(&info)
+                }
+                _ => Reply::err(message.0.code()),
+            },
+            Err((message, _)) => Reply::err(message.0.code()),
         }
     }
 
     /// A video from the extension: nothing is downloaded; the Add dialog is asked for. A
     /// picked height must be one the lookup of this link returns (looked up again when the
     /// kept answer has gone). 0, or none, is the best available.
-    async fn request_add(&self, url: &str, height: Option<u32>) -> crate::handoff::Reply {
+    async fn request_add(&self, url: &str, height: Option<u32>, browser: Option<crate::handoff::BrowserHeaders>) -> crate::handoff::Reply {
         use crate::handoff::Reply;
         let url = url.trim();
+        if let Some(h) = to_request_headers(url, browser) {
+            keep(&self.pending_headers, url, h);
+        }
         let height = height.filter(|h| *h > 0);
         if let Some(h) = height {
             match self.video_info(url).await {
@@ -1096,14 +1181,9 @@ impl Manager {
         let url = url.trim();
         // A video is never started from here: the user confirms it in the Add dialog.
         if kind == AddKind::Video {
-            return self.request_add(url, height).await;
+            return self.request_add(url, height, browser).await;
         }
-        let headers = browser.map(|b| engine::RequestHeaders {
-            cookie: b.cookie.filter(|c| !c.is_empty()),
-            cookie_host: url_host(url),
-            referer: b.referer,
-            user_agent: b.user_agent,
-        });
+        let headers = to_request_headers(url, browser);
         // With the browser's headers the answer can differ, so it is looked up again (and
         // cached, so `add` below uses this answer).
         let found = match &headers {
@@ -1142,7 +1222,7 @@ impl Manager {
         let Some(folder) = self.folder_for(category) else {
             return Reply::err("add_failed");
         };
-        let headers = headers.filter(|h| !h.is_empty() && matches!(found, Lookup::File(_)));
+        let headers = headers.filter(|_| matches!(found, Lookup::File(_)));
         match self.add(url, "", &folder, headers.is_none(), None).await {
             Ok(r) => {
                 // Added without starting, so the headers are there before the first request.
@@ -3220,6 +3300,76 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&runs).unwrap().lines().count(), 1, "one run, for the one file there");
         // Kept over a restart.
         assert!(store::load(&store::path(&dir.join("data")))[0].media.is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_direct_video_stream_from_extension_carries_browser_headers_through_add_dialog() {
+        use crate::handoff::{AddKind, BrowserHeaders};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let body = b"fake-mp4-stream-payload".repeat(64);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let payload = body.clone();
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let payload = payload.clone();
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 4096];
+                    let Ok(n) = sock.read(&mut buf).await else { return };
+                    let req = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+                    let ok = req.contains("referer: https://advtpe.com/v/6wjb730mvvc9dj3")
+                        && req.contains("user-agent: testbrowser/1.0")
+                        && req.contains("cookie: s=1");
+                    if !ok {
+                        let _ = sock.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n").await;
+                        return;
+                    }
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: {}\r\n\r\n",
+                        payload.len()
+                    );
+                    let _ = sock.write_all(head.as_bytes()).await;
+                    let _ = sock.write_all(&payload).await;
+                });
+            }
+        });
+
+        let dir = temp_dir();
+        let (m, _) = manager(&dir, &[]);
+        let url = format!("http://{addr}/get_video?id=123&stream=1");
+        let headers = BrowserHeaders {
+            cookie: Some("s=1".into()),
+            referer: Some("https://advtpe.com/v/6WjB730MvVC9DJ3".into()),
+            user_agent: Some("TestBrowser/1.0".into()),
+        };
+
+        let reply = m.video_lookup_with(&url, Some(headers.clone())).await;
+        assert!(reply.ok, "{reply:?}");
+        let video = reply.video.unwrap();
+        assert_eq!(video.title, "get_video.mp4");
+        assert_eq!(video.best_size, Some(body.len() as u64));
+        assert!(video.qualities.is_empty());
+
+        let sent = m.add_from_extension(AddKind::Video, &url, Some(headers), Some(0)).await;
+        assert!(sent.ok, "{sent:?}");
+        assert_eq!(m.take_add_request(), Some(AddRequest { url: url.clone(), height: None }));
+
+        let view = m.probe(&url).await.unwrap();
+        assert_eq!((view.kind, view.category, view.name.as_str()), (Kind::File, Category::Video, "get_video.mp4"));
+
+        let added = m.add(&url, "", dir.to_str().unwrap(), true, None).await.unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while matches!(get(&m, added.id).status, Status::Queued | Status::Downloading) && Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let done = get(&m, added.id);
+        assert_eq!(done.status, Status::Finished, "{:?}", done.error);
+        assert_eq!(std::fs::read(&done.path).unwrap(), body);
+
+        server.abort();
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

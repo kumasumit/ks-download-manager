@@ -413,9 +413,9 @@ impl handoff::Handler for ExtensionRequests {
                     bring_forward(&self.0);
                     handoff::Reply::ok(None)
                 }
-                handoff::Request::VideoLookup { url, .. } => {
+                handoff::Request::VideoLookup { url, headers, .. } => {
                     let m = self.0.state::<Arc<Manager>>().inner().clone();
-                    m.video_lookup(&url).await
+                    m.video_lookup_with(&url, headers).await
                 }
                 handoff::Request::Add { kind, url, headers, height, .. } => {
                     let m = self.0.state::<Arc<Manager>>().inner().clone();

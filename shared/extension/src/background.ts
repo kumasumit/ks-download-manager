@@ -3,7 +3,7 @@
 // cannot message it (the manifest has no `externally_connectable`).
 
 import { HOST, type Reply, type ToBackground, browserHeaders, contentAdd, contentLookup, isDangerous, isHttpUrl } from "./messages";
-import { VIDEO_MATCHES, YOUTUBE_LINK_PATTERNS, unnamedPlayerVideo, youtubeVideoUrl } from "./site-rules";
+import { VIDEO_MATCHES, YOUTUBE_LINK_PATTERNS, isListedVideoHost, unnamedPlayerVideo, youtubeVideoUrl } from "./site-rules";
 
 async function toApp(message: object): Promise<Reply> {
   try {
@@ -15,6 +15,13 @@ async function toApp(message: object): Promise<Reply> {
   }
 }
 
+async function videoHeaders(url: string, pageUrl: string) {
+  if (!isHttpUrl(pageUrl) || isListedVideoHost(pageUrl)) return undefined;
+  const cookies = await chrome.cookies.getAll({ url }).catch(() => []);
+  const h = browserHeaders(cookies, pageUrl, navigator.userAgent);
+  return Object.keys(h).length > 0 ? h : undefined;
+}
+
 // ---- Requests from our own content scripts and popup -----------------------------------
 
 chrome.runtime.onMessage.addListener((raw, sender, respond) => {
@@ -24,11 +31,15 @@ chrome.runtime.onMessage.addListener((raw, sender, respond) => {
     switch (m?.type) {
       case "send": {
         const add = contentAdd(m);
-        return add ? toApp(add) : { ok: false, code: "bad_url" };
+        if (!add) return { ok: false, code: "bad_url" };
+        const headers = m.kind === "video" ? await videoHeaders(m.url, sender.url || sender.tab?.url || "") : undefined;
+        return toApp(headers ? { ...add, headers } : add);
       }
       case "lookup": {
         const lookup = contentLookup(m);
-        return lookup ? toApp(lookup) : { ok: false, code: "bad_url" };
+        if (!lookup) return { ok: false, code: "bad_url" };
+        const headers = await videoHeaders(m.url, sender.url || sender.tab?.url || "");
+        return toApp(headers ? { ...lookup, headers } : lookup);
       }
       case "tabVideo":
         return { url: unnamedPlayerVideo(sender.tab?.url ?? "") };

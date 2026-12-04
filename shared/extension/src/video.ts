@@ -7,7 +7,7 @@
 import { formatBytes } from "ks-utility";
 import { distinct, offeredLabel } from "../../src/features/downloads/quality";
 import { type Reply, replyText } from "./messages";
-import { isUnnamedPlayer, videoPageUrl } from "./site-rules";
+import { isListedVideoHost, isUnnamedPlayer, resolvedVideoUrl, videoPageUrl } from "./site-rules";
 import { type VideoChoices, entries, moveTo } from "./video-list";
 import { corner, mainVideo } from "./video-place";
 
@@ -107,7 +107,14 @@ function start() {
 
   // A player frame that does not name its video asks which one the tab is showing.
   let tabVideo: string | null = null;
-  const current = () => videoPageUrl(location.href) ?? tabVideo;
+  const mediaSrcOf = (v: HTMLVideoElement) => v.currentSrc || v.src || v.querySelector<HTMLSourceElement>("source[src]")?.src || "";
+  const videoUrlFor = (v: HTMLVideoElement | null): string | null => {
+    const canonical = videoPageUrl(location.href) ?? tabVideo;
+    if (canonical) return canonical;
+    if (!v || isListedVideoHost(location.href) || isUnnamedPlayer(location.href)) return null;
+    const src = mediaSrcOf(v);
+    return resolvedVideoUrl(location.href, src, Boolean(src) || !v.paused || v.readyState > 0);
+  };
   function ask() {
     if (!isUnnamedPlayer(location.href)) return;
     chrome.runtime.sendMessage<{ url: string | null }>({ type: "tabVideo" }).then(
@@ -179,7 +186,9 @@ function start() {
   /** Shows the button on the page's video, or hides it when there is none to download. */
   function show() {
     if (!host.isConnected) return;
-    video = enabled && current() ? find() : null;
+    const found = enabled ? find() : null;
+    const url = videoUrlFor(found);
+    video = found && url ? found : null;
     if (!video) return hide();
     if (!open()) host.showPopover();
     place();
@@ -189,12 +198,12 @@ function start() {
   /** After the page changed: keep the shown button on the right video. */
   function check() {
     if (!open()) return;
-    if (!current()) return hide();
-    // Another video: the list was about the one before.
-    if (listed !== null && current() !== listed) close();
     if (!video?.isConnected || video.getBoundingClientRect().width === 0) video = find();
-    if (!video) hide();
-    else place();
+    const url = videoUrlFor(video);
+    if (!video || !url) return hide();
+    // Another video: the list was about the one before.
+    if (listed !== null && url !== listed) close();
+    place();
   }
 
   const row = (kind: "title" | "note", words: string) => {
@@ -286,7 +295,7 @@ function start() {
   main.addEventListener("click", (e) => {
     if (!e.isTrusted || main.dataset.state === "busy") return;
     if (listed !== null) return close();
-    const url = current();
+    const url = videoUrlFor(video ?? find());
     if (url) openList(url);
   });
   host.addEventListener("keydown", (e) => {

@@ -84,7 +84,12 @@ pub enum Request {
     },
     /// The qualities a video page offers, for the list on the video.
     #[serde(rename = "video-lookup")]
-    VideoLookup { v: u32, url: String },
+    VideoLookup {
+        v: u32,
+        url: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        headers: Option<BrowserHeaders>,
+    },
     /// A second copy of the app was started: bring the window forward.
     Show { v: u32 },
 }
@@ -174,6 +179,12 @@ impl Reply {
     }
 }
 
+fn browser_headers_ok(h: &BrowserHeaders) -> bool {
+    h.cookie.as_deref().is_none_or(|c| header_text_ok(c, MAX_COOKIE))
+        && h.referer.as_deref().is_none_or(http_url_ok)
+        && h.user_agent.as_deref().is_none_or(|u| header_text_ok(u, MAX_USER_AGENT))
+}
+
 /// Checks a request's contents beyond its shape: version 1, an http(s) URL without user
 /// name or password, of reasonable length.
 pub fn validate(r: &Request) -> Result<(), Reply> {
@@ -183,10 +194,13 @@ pub fn validate(r: &Request) -> Result<(), Reply> {
     if v != 1 {
         return Err(Reply::err("bad_request"));
     }
-    if let Request::VideoLookup { url, .. } = r
-        && !http_url_ok(url)
-    {
-        return Err(Reply::err("bad_url"));
+    if let Request::VideoLookup { url, headers, .. } = r {
+        if !http_url_ok(url) {
+            return Err(Reply::err("bad_url"));
+        }
+        if headers.as_ref().is_some_and(|h| !browser_headers_ok(h)) {
+            return Err(Reply::err("bad_request"));
+        }
     }
     if let Request::Add { url, kind, headers, height, .. } = r {
         if !http_url_ok(url) {
@@ -196,10 +210,7 @@ pub fn validate(r: &Request) -> Result<(), Reply> {
             return Err(Reply::err("bad_request"));
         }
         if let Some(h) = headers {
-            let ok = *kind == AddKind::File
-                && h.cookie.as_deref().is_none_or(|c| header_text_ok(c, MAX_COOKIE))
-                && h.referer.as_deref().is_none_or(http_url_ok)
-                && h.user_agent.as_deref().is_none_or(|u| header_text_ok(u, MAX_USER_AGENT));
+            let ok = matches!(*kind, AddKind::File | AddKind::Video) && browser_headers_ok(h);
             if !ok {
                 return Err(Reply::err("bad_request"));
             }
@@ -944,9 +955,9 @@ mod tests {
     fn a_video_lookup_and_a_height_are_strictly_shaped() {
         let parse = serde_json::from_str::<Request>;
         let lookup = parse(r#"{"type":"video-lookup","v":1,"url":"https://youtu.be/x"}"#).unwrap();
-        assert_eq!(lookup, Request::VideoLookup { v: 1, url: "https://youtu.be/x".into() });
+        assert_eq!(lookup, Request::VideoLookup { v: 1, url: "https://youtu.be/x".into(), headers: None });
         assert!(validate(&lookup).is_ok());
-        assert!(validate(&Request::VideoLookup { v: 1, url: "file:///etc/passwd".into() }).is_err());
+        assert!(validate(&Request::VideoLookup { v: 1, url: "file:///etc/passwd".into(), headers: None }).is_err());
         let picked = parse(r#"{"type":"add","v":1,"kind":"video","url":"https://youtu.be/x","height":720}"#).unwrap();
         assert!(validate(&picked).is_ok());
         // A height is a number, and only for a video.
@@ -972,6 +983,25 @@ mod tests {
         let with = |kind: AddKind, h: BrowserHeaders| Request::Add { v: 1, kind, url: "https://a/b.zip".into(), headers: Some(h), height: None };
         let h = BrowserHeaders { cookie: Some("s=1".into()), ..BrowserHeaders::default() };
         assert!(validate(&with(AddKind::Image, h.clone())).is_err(), "only for browser downloads");
+        assert!(validate(&with(AddKind::Video, h.clone())).is_ok(), "direct video streams may carry browser headers");
+        let lookup_with_headers = Request::VideoLookup {
+            v: 1,
+            url: "https://advtpe.com/get_video?id=1".into(),
+            headers: Some(BrowserHeaders {
+                cookie: Some("s=1".into()),
+                referer: Some("https://advtpe.com/v/1".into()),
+                user_agent: Some("Mozilla/5.0".into()),
+            }),
+        };
+        assert!(validate(&lookup_with_headers).is_ok());
+        assert!(
+            validate(&Request::VideoLookup {
+                v: 1,
+                url: "https://advtpe.com/get_video?id=1".into(),
+                headers: Some(BrowserHeaders { referer: Some("javascript:x".into()), ..BrowserHeaders::default() }),
+            })
+            .is_err()
+        );
         assert!(validate(&with(AddKind::File, BrowserHeaders { cookie: Some("a=1\r\nX: y".into()), ..BrowserHeaders::default() })).is_err(), "no line breaks");
         assert!(validate(&with(AddKind::File, BrowserHeaders { referer: Some("javascript:x".into()), ..BrowserHeaders::default() })).is_err());
         assert!(validate(&with(AddKind::File, BrowserHeaders { user_agent: Some("x".repeat(600)), ..BrowserHeaders::default() })).is_err());

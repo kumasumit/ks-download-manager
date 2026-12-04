@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { contentAdd, contentLookup } from "../src/messages.ts";
 import { entries, moveTo } from "../src/video-list.ts";
-import { VIDEO_MATCHES, isUnnamedPlayer, unnamedPlayerVideo, videoPageUrl } from "../src/site-rules.ts";
+import { VIDEO_MATCHES, isListedVideoHost, isUnnamedPlayer, resolvedVideoUrl, unnamedPlayerVideo, videoPageUrl } from "../src/site-rules.ts";
 import { corner, mainVideo } from "../src/video-place.ts";
 
 const file = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
@@ -45,7 +45,7 @@ test("Dailymotion's unnamed player frame takes the video only from a Dailymotion
   assert.equal(unnamedPlayerVideo("https://news.example/article"), null);
 });
 
-test("other sites, other pages and live or list players get no button", () => {
+test("listed sites' non-video pages and live or list players get no button, while other sites use their playing video link", () => {
   for (const href of [
     "https://www.netflix.com/watch/80100172",
     "https://www.primevideo.com/detail/x",
@@ -64,12 +64,39 @@ test("other sites, other pages and live or list players get no button", () => {
   ]) {
     assert.equal(videoPageUrl(href), null, href);
   }
+  for (const href of [
+    "https://www.youtube.com/",
+    "https://www.youtube.com/embed/videoseries?list=PL1",
+    "https://www.youtube.com/embed/live_stream?channel=x",
+    "https://vimeo.com/features",
+    "https://www.dailymotion.com/",
+    "https://www.ted.com/talks",
+    "https://archive.org/search?query=x",
+    "https://www.twitch.tv/someone",
+  ]) {
+    assert.equal(isListedVideoHost(href), true, href);
+    assert.equal(resolvedVideoUrl(href, "https://cdn.example.com/preview.mp4", true), null, href);
+  }
+  assert.equal(
+    resolvedVideoUrl("https://www.youtube.com/watch?v=jNQXAC9IVRw&list=PL1", "blob:https://www.youtube.com/1", true),
+    "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+  );
+  assert.equal(
+    resolvedVideoUrl("https://advtpe.com/v/6WjB730MvVC9DJ3", "https://advtpe.com/get_video?id=123&stream=1", true),
+    "https://advtpe.com/get_video?id=123&stream=1",
+  );
+  assert.equal(
+    resolvedVideoUrl("https://example.com/clip", "blob:https://example.com/abc", true),
+    "https://example.com/clip",
+  );
+  assert.equal(resolvedVideoUrl("https://example.com/empty", "", false), null);
 });
 
-test("the manifest runs the button on exactly the listed pages, in embedded players too, with no new permission", () => {
+test("the manifest runs the button on all http(s) pages, in embedded players too, with no new permission", () => {
   const manifest = JSON.parse(file("manifest.json"));
   const entry = manifest.content_scripts.find((c: { js: string[] }) => c.js.includes("video.js"));
   assert.deepEqual(entry.matches, VIDEO_MATCHES);
+  assert.deepEqual(VIDEO_MATCHES, ["https://*/*", "http://*/*"]);
   assert.equal(entry.all_frames, true);
   assert.deepEqual(manifest.permissions, ["nativeMessaging", "scripting", "storage", "activeTab", "contextMenus", "downloads", "cookies"]);
   assert.deepEqual(manifest.host_permissions, ["https://*/*", "http://*/*"]);
