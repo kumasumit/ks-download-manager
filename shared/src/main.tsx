@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { api } from "@/features/downloads/api";
-import { setTheme } from "@/lib/theme";
+import { startTheme } from "@/lib/theme";
 import { currentLanguage, onLanguage, setLanguage } from "@/lib/i18n";
 
 // The window is drawn again from the top when the language changes, so every text
@@ -18,11 +18,11 @@ function Root() {
 api.settings().then(
   (s) => {
     setLanguage(s.language);
-    setTheme(s.theme);
+    startTheme(s.theme);
   },
   () => {
     setLanguage("system");
-    setTheme("system");
+    startTheme("system");
   },
 ).finally(() => {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

@@ -19,8 +19,8 @@ import { setLanguage, t, type TextKey } from "@/lib/i18n";
 import { api, message, type LeftoverItem, type Settings } from "@/features/downloads/api";
 import { formatBytes } from "@/features/downloads/format";
 import type { Category } from "@/features/downloads/types";
-import { isDevVersion, parseThemeMode, THEME_MODES, type ThemeMode } from "ks-utility";
-import { setTheme } from "@/lib/theme";
+import { isDevVersion, THEME_MODES, type ThemeMode } from "ks-utility";
+import { themeStore, useThemeMode } from "@/lib/theme";
 import { checkNow, installNow, noteText, useUpdates } from "@/features/update/appUpdate";
 
 const categories: { key: Category; label: TextKey }[] = [
@@ -79,6 +79,7 @@ function NumberField(p: { id: string; label: string; value: number; min: number;
 }
 
 export function SettingsDialog({ open, onOpenChange }: Props) {
+  const themeMode = useThemeMode();
   const [s, setS] = useState<Settings | null>(null);
   const [kbps, setKbps] = useState(0);
   const [limited, setLimited] = useState(false);
@@ -132,7 +133,7 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
     setSaving(true);
     setError(null);
     try {
-      const saved = await api.saveSettings({ ...s, speedLimit: limited && kbps > 0 ? Math.round(kbps * KB) : null });
+      const saved = await api.saveSettings({ ...s, theme: themeStore().mode(), speedLimit: limited && kbps > 0 ? Math.round(kbps * KB) : null });
       setS(saved);
       onOpenChange(false);
       // Redraws the window in the chosen language (after the dialog has closed).
@@ -141,21 +142,6 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
       setError(message(e));
     } finally {
       setSaving(false);
-    }
-  };
-
-  /** A theme choice applies and is saved at once (the rest of the form still waits for Save). */
-  const chooseTheme = async (mode: ThemeMode) => {
-    if (!s) return;
-    const before = parseThemeMode(s.theme);
-    setS({ ...s, theme: mode });
-    setTheme(mode);
-    try {
-      await api.saveSettings({ ...(await api.settings()), theme: mode });
-    } catch (e) {
-      setS((old) => old && { ...old, theme: before });
-      setTheme(before);
-      setError(message(e));
     }
   };
 
@@ -237,8 +223,8 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
                           name="set-theme"
                           className="sr-only"
                           value={mode}
-                          checked={parseThemeMode(s.theme) === mode}
-                          onChange={() => void chooseTheme(mode)}
+                          checked={themeMode === mode}
+                          onChange={() => themeStore().set(mode)}
                         />
                         {t(themeLabels[mode])}
                       </label>
