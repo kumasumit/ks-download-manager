@@ -7,7 +7,7 @@ tags: [plan, progress]
 
 # Progress
 
-Updated 2026-12-04. Production: **v0.5.0** (all platforms, Windows Beta). Preparing **0.5.1** on `ks-utility` `v0.23.1`: video button allowlist removed so any site with a playing `<video>` (including direct `<video>` streams such as `advtpe.com`) works alongside YouTube and the other listed sites.
+Updated 2026-12-04. Production: **v0.5.1** (all platforms, Windows Beta, `ks-utility` `v0.23.1`, fast lane, tag `v0.5.1`, run `47265015995`). Video button allowlist removed (`DM-001`) so any site with a playing `<video>` (including direct `<video>` streams such as `advtpe.com`) works alongside YouTube and the other listed sites.
 
 ## Why the owner saw no YouTube button (2026-11-29)
 
