@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use ks_utility::atomic::write_atomic;
+use ks_utility::theme::ThemeMode;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Category;
@@ -107,9 +108,7 @@ impl Settings {
         if !matches!(self.language.as_str(), "system" | "en" | "hi") {
             self.language = "system".into();
         }
-        if !matches!(self.theme.as_str(), "system" | "light" | "dark") {
-            self.theme = "system".into();
-        }
+        self.theme = ThemeMode::parse(Some(&self.theme)).stored_value().into();
         for f in [&mut self.folders.video, &mut self.folders.audio, &mut self.folders.images, &mut self.folders.other] {
             if f.as_deref().is_some_and(|s| s.trim().is_empty()) {
                 *f = None;

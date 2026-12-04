@@ -130,6 +130,9 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | Terminal | टर्मिनल | — | approved |
 | Shell | शेल | — | approved |
 | Theme | थीम | — | approved |
+| System default (theme) | सिस्टम डिफ़ॉल्ट | — | owner review |
+| Light (theme) | लाइट | — | owner review |
+| Dark (theme) | डार्क | — | owner review |
 | Shortcut | शॉर्टकट | — | approved |
 | Font | फ़ॉन्ट | — | approved |
 | Command palette | कमांड पैलेट | — | approved |
@@ -204,6 +207,10 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `common.language.system` | Same as the system | सिस्टम की भाषा |
 | `common.language.english` | English | English |
 | `common.language.hindi` | हिंदी | हिंदी |
+| `common.theme.title` | Theme | थीम |
+| `common.theme.system` | System default | सिस्टम डिफ़ॉल्ट |
+| `common.theme.light` | Light | लाइट |
+| `common.theme.dark` | Dark | डार्क |
 | `common.error.generic` | Something went wrong. Please try again. | कुछ गड़बड़ हो गई। फिर से कोशिश करें। |
 | `common.error.offline` | You're offline. Check your network connection. | आप ऑफ़लाइन हैं। अपना नेटवर्क कनेक्शन जांचें। |
 | `common.error.notFound` | Not found. | नहीं मिला। |
@@ -226,9 +233,11 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `common.appUpdate.getButton` | Get the new version | नया वर्ज़न पाएं |
 | `common.appUpdate.later` | Later | बाद में |
 | `common.appUpdate.downloading` | Downloading version {version}… | वर्ज़न {version} डाउनलोड हो रहा है… |
-| `common.appUpdate.openedMac` | The disk image is open. Drag {app} into Applications to replace this copy, then open it again. | डिस्क इमेज खुल गई है। इस कॉपी को बदलने के लिए {app} को Applications में खींचें, फिर उसे दोबारा खोलें। |
-| `common.appUpdate.openedMacCloses` | The disk image is open. {app} now closes: drag it into Applications, choose Replace, then open it again. | डिस्क इमेज खुल गई है। {app} अब बंद होगा: इसे Applications में खींचें, Replace चुनें, फिर दोबारा खोलें। |
+| `common.appUpdate.openedMac` | The disk image is open. Drag {app} into Applications to replace this copy, then open it again. If macOS says it cannot check the app, choose Done (not Move to Trash), then click Open Anyway in System Settings → Privacy & Security. | डिस्क इमेज खुल गई है। इस कॉपी को बदलने के लिए {app} को Applications में खींचें, फिर उसे दोबारा खोलें। यदि macOS कहे कि वह ऐप की जांच नहीं कर सकता, तो “Done” चुनें (“Move to Trash” नहीं), फिर System Settings → Privacy & Security में “Open Anyway” पर क्लिक करें। |
+| `common.appUpdate.openedMacCloses` | The disk image is open. {app} now closes: drag it into Applications, choose Replace, then open it again. If macOS says it cannot check the app, choose Done (not Move to Trash), then click Open Anyway in System Settings → Privacy & Security. | डिस्क इमेज खुल गई है। {app} अब बंद होगा: इसे Applications में खींचें, Replace चुनें, फिर दोबारा खोलें। यदि macOS कहे कि वह ऐप की जांच नहीं कर सकता, तो “Done” चुनें (“Move to Trash” नहीं), फिर System Settings → Privacy & Security में “Open Anyway” पर क्लिक करें। |
 | `common.appUpdate.openedWindows` | The installer is starting. The app now closes so it can be replaced. | इंस्टॉलर शुरू हो रहा है। ऐप अब बंद होगा ताकि उसे बदला जा सके। |
+| `common.appUpdate.installing` | Installing the update. {app} will close and open again. If macOS says it cannot check the app, choose Done (not Move to Trash), then click Open Anyway in System Settings → Privacy & Security. | अपडेट इंस्टॉल हो रहा है। {app} बंद होकर फिर खुलेगा। यदि macOS कहे कि वह ऐप की जांच नहीं कर सकता, तो “Done” चुनें (“Move to Trash” नहीं), फिर System Settings → Privacy & Security में “Open Anyway” पर क्लिक करें। |
+| `common.appUpdate.refused` | This update could not be verified, so nothing was installed. | इस अपडेट की जांच पूरी नहीं हुई, इसलिए कुछ भी इंस्टॉल नहीं किया गया। |
 | `common.appUpdate.openedAndroid` | The system installer is open. Follow its steps to update the app. | सिस्टम का इंस्टॉलर खुल गया है। ऐप अपडेट करने के लिए उसके स्टेप पूरे करें। |
 | `common.appUpdate.allowInstall` | To install the update, allow this app to install unknown apps in the system settings, then try again. | अपडेट इंस्टॉल करने के लिए सिस्टम सेटिंग्स में इस ऐप को अनजान ऐप इंस्टॉल करने की इजाज़त दें, फिर से कोशिश करें। |
 | `common.appUpdate.allowInstallButton` | Open system settings | सिस्टम सेटिंग्स खोलें |
@@ -417,6 +426,7 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `playlist.expand` | Show the playlist's videos | प्लेलिस्ट के वीडियो दिखाएं |
 | `playlist.count` | one: {count} video · other: {count} videos | one: {count} वीडियो · other: {count} वीडियो |
 | `playlist.done` | {done} of {total} finished | {total} में से {done} पूरे हुए |
+| `settings.appearance` | Appearance | दिखावट |
 | `settings.language` | Language | भाषा |
 | `error.savedText` | {text} | {text} |
 | `error.notResumable` | This server does not support resuming, so this download cannot be paused: stopping it loses what it has. | यह सर्वर फिर शुरू करने की सुविधा नहीं देता, इसलिए यह डाउनलोड रोका नहीं जा सकता: रोकने पर अब तक डाउनलोड हुआ हिस्सा खो जाएगा। |

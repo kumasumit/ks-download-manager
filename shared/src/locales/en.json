@@ -187,6 +187,7 @@
     "other": "{count} videos"
   },
   "playlist.done": "{done} of {total} finished",
+  "settings.appearance": "Appearance",
   "settings.language": "Language",
   "error.savedText": "{text}",
   "error.notResumable": "This server does not support resuming, so this download cannot be paused: stopping it loses what it has.",

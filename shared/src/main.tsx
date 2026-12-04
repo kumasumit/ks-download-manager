@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { api } from "@/features/downloads/api";
+import { setTheme } from "@/lib/theme";
 import { currentLanguage, onLanguage, setLanguage } from "@/lib/i18n";
 
 // The window is drawn again from the top when the language changes, so every text
@@ -13,11 +14,16 @@ function Root() {
   return <App key={language} />;
 }
 
-// Light/dark follows the system through CSS (prefers-color-scheme); no script needed.
-// The saved language is read first, so the window never shows the other language.
+// The saved language and theme are read first, so the window never shows the other ones.
 api.settings().then(
-  (s) => setLanguage(s.language),
-  () => setLanguage("system"),
+  (s) => {
+    setLanguage(s.language);
+    setTheme(s.theme);
+  },
+  () => {
+    setLanguage("system");
+    setTheme("system");
+  },
 ).finally(() => {
   ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <React.StrictMode>

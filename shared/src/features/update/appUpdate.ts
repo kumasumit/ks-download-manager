@@ -3,8 +3,9 @@
 // opening (src-tauri/src/appupdate.rs); the state is ks-utility's `createUpdateStore`
 // (ks-utility specs/app-update.md), whose notes are text keys shown with `t`.
 import { useSyncExternalStore } from "react";
-import { createUpdateStore, MAC_QUIT_AFTER_MS, type UpdateNote, type UpdateState } from "ks-utility";
+import { createUpdateStore, INSTALL_QUIT_AFTER_MS, MAC_QUIT_AFTER_MS, type UpdateNote, type UpdateState } from "ks-utility";
 import { api, onUpdateAvailable } from "@/features/downloads/api";
+import { quitDelay, storeResult } from "@/features/update/installResult";
 import { isMsg, t, type TextKey } from "@/lib/i18n";
 
 export type { UpdateState } from "ks-utility";
@@ -12,8 +13,9 @@ export type { UpdateState } from "ks-utility";
 const store = createUpdateStore(
   {
     check: () => api.checkForUpdate(),
-    // Rust opens it with ks-utility's `app_update::install::open`: the app then quits.
-    install: async () => ((await api.installUpdate()).quit ? "windows" : "macos-closes"),
+    // Rust installs it in place when it is signed (`app_update::install::install`), or opens it
+    // (`open`); the app then quits, or stays when the update was refused.
+    install: async () => storeResult(await api.installUpdate()),
     // Rust's errors are message codes already.
     errorNote: (e) => (isMsg(e) ? { key: e.code, params: e.params } : { key: "common.error.generic" }),
   },
@@ -34,12 +36,13 @@ export function startUpdates() {
 /** "Check for updates". */
 export const checkNow = () => store.checkNow();
 
-/** Downloads the installer, checks it and opens it; the app then saves and closes (at once
- * on Windows, after a moment on macOS, while the note says so). */
+/** Downloads the update, checks it and installs or opens it; the app then saves and closes (at
+ * once on Windows, after a moment on macOS, while the note says so). A refused update stays. */
 export async function installNow() {
   const opened = await store.installNow();
-  if (opened === "windows") await api.quit();
-  else if (opened === "macos-closes") setTimeout(() => void api.quit(), MAC_QUIT_AFTER_MS);
+  const delay = opened ? quitDelay(opened as Parameters<typeof quitDelay>[0], { mac: MAC_QUIT_AFTER_MS, install: INSTALL_QUIT_AFTER_MS }) : null;
+  if (delay === 0) await api.quit();
+  else if (delay !== null) setTimeout(() => void api.quit(), delay);
 }
 
 export const dismiss = () => store.dismiss();

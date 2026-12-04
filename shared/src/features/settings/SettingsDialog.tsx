@@ -19,7 +19,8 @@ import { setLanguage, t, type TextKey } from "@/lib/i18n";
 import { api, message, type LeftoverItem, type Settings } from "@/features/downloads/api";
 import { formatBytes } from "@/features/downloads/format";
 import type { Category } from "@/features/downloads/types";
-import { isDevVersion } from "ks-utility";
+import { isDevVersion, parseThemeMode, THEME_MODES, type ThemeMode } from "ks-utility";
+import { setTheme } from "@/lib/theme";
 import { checkNow, installNow, noteText, useUpdates } from "@/features/update/appUpdate";
 
 const categories: { key: Category; label: TextKey }[] = [
@@ -34,6 +35,12 @@ const languages: { value: string; label: TextKey }[] = [
   { value: "en", label: "common.language.english" },
   { value: "hi", label: "common.language.hindi" },
 ];
+
+const themeLabels: Record<ThemeMode, TextKey> = {
+  system: "common.theme.system",
+  light: "common.theme.light",
+  dark: "common.theme.dark",
+};
 
 /** Settings keep the speed limit in bytes per second; the field shows KB/s. */
 const KB = 1024;
@@ -137,6 +144,21 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
     }
   };
 
+  /** A theme choice applies and is saved at once (the rest of the form still waits for Save). */
+  const chooseTheme = async (mode: ThemeMode) => {
+    if (!s) return;
+    const before = parseThemeMode(s.theme);
+    setS({ ...s, theme: mode });
+    setTheme(mode);
+    try {
+      await api.saveSettings({ ...(await api.settings()), theme: mode });
+    } catch (e) {
+      setS((old) => old && { ...old, theme: before });
+      setTheme(before);
+      setError(message(e));
+    }
+  };
+
   const choose = async (c: Category) => {
     if (!s) return;
     try {
@@ -194,6 +216,34 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
                       </option>
                     ))}
                   </select>
+                </div>
+              </Section>
+
+              <Separator />
+
+              <Section title={t("settings.appearance")}>
+                <div role="radiogroup" aria-labelledby="set-theme" className="grid grid-cols-[1fr_auto] items-center gap-3">
+                  <span id="set-theme" className="text-sm">
+                    {t("common.theme.title")}
+                  </span>
+                  <div className="flex overflow-hidden rounded-md border">
+                    {THEME_MODES.map((mode) => (
+                      <label
+                        key={mode}
+                        className="cursor-pointer border-l px-3 py-1 text-sm first:border-l-0 has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                      >
+                        <input
+                          type="radio"
+                          name="set-theme"
+                          className="sr-only"
+                          value={mode}
+                          checked={parseThemeMode(s.theme) === mode}
+                          onChange={() => void chooseTheme(mode)}
+                        />
+                        {t(themeLabels[mode])}
+                      </label>
+                    ))}
+                  </div>
                 </div>
               </Section>
 

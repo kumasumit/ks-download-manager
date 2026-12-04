@@ -23,6 +23,8 @@ Stage 5 turned on tokio's `process` feature, which brings two packages into `Car
 
 Stage 4 added these as direct dependencies of the shell; all three were already in `Cargo.lock` through tauri and the engine, so no package was added (481 lockfile entries before and after). The shell also depends on the in-repo `engine` crate.
 
+Update signature (2026-12-04, 0.6.0, owner-approved in ks-utility `specs/dependencies.md`): ks-utility's `signed-update` feature (turned on in `shared/src-tauri/Cargo.toml`) checks the Ed25519 signature on a release's `SHA256SUMS` before a Mac update is installed in place. Verification only. It brings six packages into `Cargo.lock`: ed25519-dalek 2.2.0 (BSD-3-Clause), curve25519-dalek 4.1.3 (BSD-3-Clause), curve25519-dalek-derive 0.1.1 (MIT OR Apache-2.0), ed25519 2.2.3 (Apache-2.0 OR MIT), signature 2.2.0 (Apache-2.0 OR MIT) and fiat-crypto 0.2.9 (MIT OR Apache-2.0 OR BSD-1-Clause). The release is tried first on ks-utility's `dev` (commit in both lock files); it moves to the tag before the release.
+
 ## Rust engine (`shared/src-tauri/engine/Cargo.toml`)
 
 | Component | Version | Licence | Used for |

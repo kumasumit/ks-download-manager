@@ -21,6 +21,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use engine::{CancelToken, DownloadOptions};
+use ks_utility::app_update::install::{InstallError, Installation, Trust};
+use ks_utility::app_update::signature::{SIGNATURE_NAME, SUMS_NAME};
 use ks_utility::app_update::{self, Outcome, Platform, Repo};
 use ks_utility::atomic::write_atomic;
 use serde::{Deserialize, Serialize};
@@ -33,6 +35,9 @@ const DEV: bool = cfg!(feature = "dev");
 
 /// The app's name, as the downloader in the update's quarantine mark (macOS).
 const APP_NAME: &str = "KS Download Manager";
+
+/// The macOS bundle identifier the update must carry (the DEV build's has `.dev`).
+const BUNDLE_ID: &str = if DEV { "com.ks.downloadmanager.dev" } else { "com.ks.downloadmanager" };
 
 const REPO: &str = "kumasumit/ks-download-manager";
 /// Saved between runs: when the last check was, so restarts do not ask again.
@@ -49,6 +54,9 @@ pub struct Available {
     url: String,
     #[serde(skip)]
     sha256: String,
+    /// The release's tag (`mac-v0.6.0`), where its `SHA256SUMS` and signature are.
+    #[serde(skip)]
+    tag: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -58,23 +66,41 @@ pub enum Check {
     Available { update: Available },
 }
 
-/// What the interface does once the installer is open: the app then saves and quits, so the
-/// new version can replace it (ks-utility's `app_update::install`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Opened {
-    /// Windows: the installer is starting, the app quits now. Otherwise (macOS) the
-    /// interface quits after ks-utility's `MAC_QUIT_AFTER_MS`, since Finder cannot replace a
-    /// running app.
-    pub quit: bool,
+/// What the interface does once the update was installed or opened (ks-utility's
+/// `app_update::install`): the app then saves and quits, so the new version can replace it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "result")]
+pub enum Opened {
+    /// The installer is starting; the app quits now.
+    Windows,
+    /// The disk image was handed to macOS (an unsigned release, a DEV build, a copy that cannot
+    /// be replaced); the interface quits after ks-utility's `MAC_QUIT_AFTER_MS`, since Finder
+    /// cannot replace a running app.
+    MacCloses,
+    /// A signed update was installed beside the app; the interface quits after
+    /// `INSTALL_QUIT_AFTER_MS` (its own clean-up first) and the new version opens by itself.
+    Installing,
+    /// The signature, checksum, app or version did not pass: nothing was opened or changed.
+    Refused,
 }
 
 impl From<app_update::install::Opened> for Opened {
     fn from(opened: app_update::install::Opened) -> Self {
         match opened {
-            app_update::install::Opened::Windows => Opened { quit: true },
-            app_update::install::Opened::Mac => Opened { quit: false },
+            app_update::install::Opened::Windows => Opened::Windows,
+            app_update::install::Opened::Mac => Opened::MacCloses,
         }
+    }
+}
+
+/// What the signed install answered, as the interface needs it. A refusal is a result, not an
+/// error, so the interface shows `common.appUpdate.refused` and the person can try again.
+pub fn opened_from(result: Result<Installation, InstallError>) -> Result<Opened, Msg> {
+    match result {
+        Ok(Installation::Installing) => Ok(Opened::Installing),
+        Ok(Installation::Handed { how, .. }) => Ok(how.into()),
+        Err(InstallError::Refused(_)) => Ok(Opened::Refused),
+        Err(InstallError::Io(e)) => Err(msg!("common.appUpdate.installFailed", detail = e)),
     }
 }
 
@@ -148,15 +174,14 @@ impl Updater {
             *e = app_update::parse_releases(&json, &repo, Platform::Chrome).map(|t| t.release.version);
         }
         let platform = Platform::current().ok_or_else(|| msg!("common.appUpdate.unreadable"))?;
-        let release = app_update::parse_releases(&json, &repo, platform)
-            .ok_or_else(|| msg!("common.appUpdate.unreadable"))?
-            .release;
+        let tagged = app_update::parse_releases(&json, &repo, platform).ok_or_else(|| msg!("common.appUpdate.unreadable"))?;
+        let (release, tag) = (tagged.release, tagged.tag);
         let asset = app_update::pick_asset(&release.assets, platform, &repo);
         let found = match app_update::decide(&release, &self.current, asset) {
             Outcome::UpToDate { .. } => None,
             Outcome::NoInstaller { version } => return Err(msg!("common.appUpdate.noInstaller", version = version)),
             Outcome::Available { version, asset } => {
-                Some(Available { version, file: asset.name, size: asset.size, url: asset.url, sha256: asset.sha256 })
+                Some(Available { version, file: asset.name, size: asset.size, url: asset.url, sha256: asset.sha256, tag })
             }
         };
         if let Ok(mut f) = self.found.lock() {
@@ -191,13 +216,33 @@ impl Updater {
             let _ = std::fs::remove_file(&file);
             return Err(msg!("common.appUpdate.damaged"));
         }
-        // ks-utility marks it as downloaded from the internet (quarantine or Mark of the Web, so
-        // the system checks it as it would a browser download) and opens it.
-        let opened = tokio::task::spawn_blocking(move || app_update::install::open(&file, APP_NAME))
-            .await
-            .map_err(|e| msg!("common.appUpdate.openFailed", detail = e))?
-            .map_err(|e| msg!("common.appUpdate.openFailed", detail = e))?;
-        Ok(opened.into())
+        // macOS: the release's signed checksums let ks-utility replace the app in place, without
+        // Gatekeeper's prompt. Any other system, or a release without SHA256SUMS, keeps the
+        // handover (the digest above already matched).
+        let signed = if cfg!(target_os = "macos") { self.signed_files(&update.tag).await } else { None };
+        let current = self.current.clone();
+        let opened = tokio::task::spawn_blocking(move || -> Result<Opened, Msg> {
+            if let Some((sums, signature)) = signed {
+                let trust = Trust::suite(BUNDLE_ID, &current);
+                return opened_from(app_update::install::install(&file, APP_NAME, &sums, signature.as_deref(), &trust));
+            }
+            // ks-utility marks it as downloaded from the internet (quarantine or Mark of the Web, so
+            // the system checks it as it would a browser download) and opens it.
+            app_update::install::open(&file, APP_NAME)
+                .map(Opened::from)
+                .map_err(|e| msg!("common.appUpdate.openFailed", detail = e))
+        })
+        .await
+        .map_err(|e| msg!("common.appUpdate.openFailed", detail = e))??;
+        Ok(opened)
+    }
+
+    /// The release's `SHA256SUMS` and, when it has one, its signature; `None` without the sums.
+    async fn signed_files(&self, tag: &str) -> Option<(Vec<u8>, Option<String>)> {
+        let base = format!("{}{tag}/", repo().download_prefix());
+        let sums = engine::fetch_text(&format!("{base}{SUMS_NAME}"), app_update::MAX_RESPONSE_BYTES).await.ok()?;
+        let signature = engine::fetch_text(&format!("{base}{SIGNATURE_NAME}"), 4096).await.ok();
+        Some((sums.into_bytes(), signature))
     }
 }
 
@@ -215,10 +260,45 @@ mod tests {
 
     #[test]
     fn the_app_quits_at_once_on_windows_and_after_a_moment_on_macos() {
-        assert_eq!(Opened::from(app_update::install::Opened::Windows), Opened { quit: true });
-        assert_eq!(Opened::from(app_update::install::Opened::Mac), Opened { quit: false });
+        assert_eq!(Opened::from(app_update::install::Opened::Windows), Opened::Windows);
+        assert_eq!(Opened::from(app_update::install::Opened::Mac), Opened::MacCloses);
         // The interface waits ks-utility's MAC_QUIT_AFTER_MS, the same as Rust's MAC_QUIT_AFTER.
         assert_eq!(app_update::install::MAC_QUIT_AFTER.as_millis(), 6000);
+        assert_eq!(app_update::install::INSTALL_QUIT_AFTER.as_millis(), 1500);
+    }
+
+    // issue: DM-002
+    #[test]
+    fn the_signed_install_answers_become_what_the_interface_shows() {
+        use app_update::install::{Refusal, Why};
+        assert_eq!(opened_from(Ok(Installation::Installing)), Ok(Opened::Installing));
+        let handed = |how, why| opened_from(Ok(Installation::Handed { how, why }));
+        assert_eq!(handed(app_update::install::Opened::Mac, Why::NotSigned), Ok(Opened::MacCloses));
+        assert_eq!(handed(app_update::install::Opened::Mac, Why::Translocated), Ok(Opened::MacCloses));
+        assert_eq!(handed(app_update::install::Opened::Windows, Why::NotMac), Ok(Opened::Windows));
+        for r in [Refusal::Signature, Refusal::Checksum, Refusal::WrongApp, Refusal::NotNewer] {
+            assert_eq!(opened_from(Err(InstallError::Refused(r))), Ok(Opened::Refused), "{r:?} is shown as refused, never installed");
+        }
+        let failed = opened_from(Err(InstallError::Io(std::io::Error::other("disk full"))));
+        assert_eq!(failed, Err(msg!("common.appUpdate.installFailed", detail = "disk full")));
+    }
+
+    /// The interface sends these exact words to the TypeScript store.
+    // issue: DM-002
+    #[test]
+    fn the_results_are_named_for_the_interface() {
+        let name = |o: Opened| serde_json::to_string(&o).unwrap();
+        assert_eq!(name(Opened::Installing), r#"{"result":"installing"}"#);
+        assert_eq!(name(Opened::Refused), r#"{"result":"refused"}"#);
+        assert_eq!(name(Opened::MacCloses), r#"{"result":"macCloses"}"#);
+        assert_eq!(name(Opened::Windows), r#"{"result":"windows"}"#);
+    }
+
+    #[test]
+    fn our_bundle_identifier_is_the_one_in_tauri_conf() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"].as_str(), Some("com.ks.downloadmanager"));
+        assert!(BUNDLE_ID.starts_with("com.ks.downloadmanager"));
     }
 
     const NAMES: [&str; 4] = [

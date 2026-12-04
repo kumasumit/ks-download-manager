@@ -187,6 +187,7 @@
     "other": "{count} वीडियो"
   },
   "playlist.done": "{total} में से {done} पूरे हुए",
+  "settings.appearance": "दिखावट",
   "settings.language": "भाषा",
   "error.savedText": "{text}",
   "error.notResumable": "यह सर्वर फिर शुरू करने की सुविधा नहीं देता, इसलिए यह डाउनलोड रोका नहीं जा सकता: रोकने पर अब तक डाउनलोड हुआ हिस्सा खो जाएगा।",

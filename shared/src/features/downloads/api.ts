@@ -1,3 +1,4 @@
+import type { InstallResult } from "@/features/update/installResult";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isMsg, msgText, t } from "@/lib/i18n";
@@ -98,8 +99,8 @@ export const api = {
   appVersion: () => invoke<string>("app_version"),
   updateStatus: () => invoke<AppUpdate | null>("update_status"),
   checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),
-  /** Downloads the installer found, checks it and opens it; `quit` on Windows. */
-  installUpdate: () => invoke<{ quit: boolean }>("install_update"),
+  /** Downloads the update found, checks it and installs or opens it (see `installResult.ts`). */
+  installUpdate: () => invoke<InstallResult>("install_update"),
 };
 
 export function onUpdateAvailable(f: (u: AppUpdate) => void): Promise<UnlistenFn> {
