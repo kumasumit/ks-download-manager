@@ -2871,7 +2871,7 @@ mod tests {
                     let head = String::from_utf8_lossy(&buf[..n]).to_string();
                     let get = head.starts_with("GET");
                     let reply = if chunked {
-                        format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n".to_string()
                     } else {
                         format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())
                     };
