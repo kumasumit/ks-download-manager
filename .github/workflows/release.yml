@@ -51,6 +51,7 @@ jobs:
     uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@dev
     permissions:
       contents: read
+      actions: read # ks-utility's check looks up CI runs of the commit (DEV builds)
     with:
       version: ${{ inputs.version }}
       platform: ${{ inputs.platform || 'all' }}
