@@ -7,6 +7,15 @@ tags: [plan, progress]
 
 # Progress
 
+## 0.6.0 candidate: in-place Mac update and Theme (2026-12-05, full lane)
+
+DEV build of `b2c6858` (Release run [47431483016](https://github.com/kumasumit/ks-download-manager/actions/runs/47431483016), CI run [47426866941](https://github.com/kumasumit/ks-download-manager/actions/runs/47426866941)) is green: Mac and Windows builds and verifies, extension, all automated tests. Built on ks-utility `dev` `35e267f` (untagged, callers at `@dev`; back to the tag and `@main` before release). Artifacts of the run: `dev-release-files` (all DEV files), `mac-arm64`, `windows`, `extension`.
+
+- **In-place Mac updater:** ks-utility's `signed-update` feature on; Rust downloads `SHA256SUMS` and `.sig` from the release tag and calls `app_update::install::install` with `Trust::suite`; `Installing` quits after 1.5 s (via the app's own `quit`), `Refused` stays open with `common.appUpdate.refused`, handed cases and Windows keep `open`. Release caller passes `KS_UPDATE_KEY`. Issue `DM-002`. **Owner step before the first signed release:** set `KS_UPDATE_KEY` in this repo's `production` environment.
+- **Theme:** Settings, Appearance, Theme (System default, Light, Dark; applies and saves at once); own palettes under `[data-theme]`; Rust settings and window `set_theme`; extension popup follows the system.
+- **Not exercised:** a real in-place update. A DEV build never updates itself, and no released app carries this code yet, so the first real in-place update is the release after 0.6.0. Windows was not run by hand.
+- **Not verified by eye here:** the Settings control and palettes were only built and unit-tested, not looked at in a window.
+
 Updated 2026-12-04. Production: **v0.5.1** (all platforms, Windows Beta, `ks-utility` `v0.23.1`, fast lane, tag `v0.5.1`, run `47265015995`). Video button allowlist removed (`DM-001`) so any site with a playing `<video>` (including direct `<video>` streams such as `advtpe.com`) works alongside YouTube and the other listed sites.
 
 ## Why the owner saw no YouTube button (2026-11-29)
