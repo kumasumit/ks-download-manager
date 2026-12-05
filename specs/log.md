@@ -1,5 +1,6 @@
 # 2026-12-05
 
+* **Update**: [Issues](issues.md) `DM-007` (the downloaded update stayed after an in-place install, fixed on dev), [progress](progress.md).
 * **Update**: [progress](progress.md): version 0.6.1 released (`v0.6.1`, ks-utility `v0.25.0`).
 * **Update**: [Issues](issues.md) `DM-005` (the quality list no longer takes the keyboard focus, so Space or Enter started a download), [extension](extension.md), [progress](progress.md): 0.6.1 DEV build, shared Tauri DEV cache, `prepush.sh`, `production-commit` input, DEV file names with the DEV version.
 * **Update**: [progress](progress.md): version 0.6.0 released (`v0.6.0`).

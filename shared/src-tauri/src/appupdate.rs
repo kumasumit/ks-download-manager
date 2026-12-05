@@ -122,6 +122,7 @@ pub struct Updater {
 
 impl Updater {
     pub fn new(current: String, data_dir: &Path) -> Self {
+        remove_installed_updates(&data_dir.join("app-update"), &current);
         Self { current, dir: data_dir.to_path_buf(), found: Mutex::new(None), extension_latest: Mutex::new(None), busy: AtomicBool::new(false) }
     }
 
@@ -246,6 +247,28 @@ impl Updater {
     }
 }
 
+/// The version in a downloaded file's name ("ks-download-manager-v0.6.1-macos-arm64.dmg" is 0.6.1).
+fn version_in_name(name: &str) -> Option<(u64, u64, u64)> {
+    let rest = &name[name.find("-v")? + 2..];
+    let mut parts = rest.splitn(3, '.');
+    let number = |s: &str| s.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok();
+    Some((number(parts.next()?)?, number(parts.next()?)?, number(parts.next()?)?))
+}
+
+/// Deletes a downloaded update (121 MB for the Mac image) once the app running is that version
+/// or newer, so it does not stay after a successful install. Run at every start, before any
+/// download. A file for a newer version than the one running stays (a handed-over installer
+/// the user has not run yet), and so does anything whose version cannot be read.
+fn remove_installed_updates(dir: &Path, current: &str) {
+    let Some(running) = version_in_name(&format!("-v{current}")) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        if version_in_name(&entry.file_name().to_string_lossy()).is_some_and(|v| v <= running) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -257,6 +280,25 @@ fn repo() -> Repo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // issue: DM-007
+    #[test]
+    fn a_downloaded_update_is_deleted_once_that_version_runs() {
+        let dir = std::env::temp_dir().join(format!("ks-appupdate-left-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let folder = dir.join("app-update");
+        std::fs::create_dir_all(&folder).unwrap();
+        for name in ["ks-download-manager-v0.6.1-macos-arm64.dmg", "ks-download-manager-v0.6.2-macos-arm64.dmg", "notes.txt"] {
+            std::fs::write(folder.join(name), b"x").unwrap();
+        }
+        remove_installed_updates(&folder, "0.6.1");
+        assert!(!folder.join("ks-download-manager-v0.6.1-macos-arm64.dmg").exists(), "the installed version's file goes");
+        assert!(folder.join("ks-download-manager-v0.6.2-macos-arm64.dmg").exists(), "a newer one, not yet installed, stays");
+        assert!(folder.join("notes.txt").exists(), "a file with no version stays");
+        remove_installed_updates(&folder, app_update::DEV_VERSION);
+        assert!(folder.join("ks-download-manager-v0.6.2-macos-arm64.dmg").exists(), "a build without a tag deletes nothing");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn the_app_quits_at_once_on_windows_and_after_a_moment_on_macos() {
