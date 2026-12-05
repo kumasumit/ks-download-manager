@@ -7,6 +7,8 @@ tags: [plan, progress]
 
 # Progress
 
+**0.6.0 released 2026-12-05 (04:49 UTC)**, tag `v0.6.0` on `d05a0ab` (ks-utility `v0.24.0`, run [47471272181](https://github.com/kumasumit/ks-download-manager/actions/runs/47471272181)): Mac, Windows (Beta) and the extension, with a signed `SHA256SUMS.sig`, with the owner's approval. The first in-place Mac update is the release after this one. Open: `DM-004` (Hindi "Appearance" wording, owner's review); the next round adopts ks-utility's speed-up (`prepush.sh`, `tauri-dev-cache`, `ci-workflow`, `paths-ignore`) and measures a warm DEV build.
+
 ## 0.6.0 candidate: in-place Mac update and Theme (2026-12-05, full lane)
 
 DEV build of `200c5bd` (Release run [47469225809](https://github.com/kumasumit/ks-download-manager/actions/runs/47469225809), CI run [47469229824](https://github.com/kumasumit/ks-download-manager/actions/runs/47469229824)) is green; the owner hand-tested the earlier `b2c6858` (theme passed; the language finding is fixed in `de8e3bf`, `DM-003`, and needs a re-check; `DM-004` Hindi wording awaits the owner): Mac and Windows builds and verifies, extension, all automated tests. Built on ks-utility `dev` `35e267f` (untagged, callers at `@dev`; back to the tag and `@main` before release). Artifacts of the run: `dev-release-files` (all DEV files), `mac-arm64`, `windows`, `extension`.

@@ -1,5 +1,6 @@
 # 2026-12-05
 
+* **Update**: [progress](progress.md): version 0.6.0 released (`v0.6.0`).
 * **Update**: [Issues](issues.md): `DM-003` (language did not change on Save until a restart, fixed) and `DM-004` (Hindi "Appearance" wording, awaiting the owner).
 
 # 2026-12-04
