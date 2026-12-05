@@ -1,3 +1,7 @@
+# 2026-12-05
+
+* **Update**: [Issues](issues.md): `DM-003` (language did not change on Save until a restart, fixed) and `DM-004` (Hindi "Appearance" wording, awaiting the owner).
+
 # 2026-12-04
 
 * **Update**: [UI direction](ui.md) ("App updates", "Look and feel"): the in-place Mac install through ks-utility's signed update and the Theme choice (Settings, Appearance, Theme) for 0.6.0; [Issues](issues.md) `DM-002`; `ks-utility` pinned at its `dev` commit `f4c6ed7`.

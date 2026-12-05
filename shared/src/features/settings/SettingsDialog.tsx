@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,6 +20,7 @@ import { api, message, type LeftoverItem, type Settings } from "@/features/downl
 import { formatBytes } from "@/features/downloads/format";
 import type { Category } from "@/features/downloads/types";
 import { isDevVersion, THEME_MODES, type ThemeMode } from "ks-utility";
+import { languageChanged } from "@/features/settings/languageChange";
 import { themeStore, useThemeMode } from "@/lib/theme";
 import { checkNow, installNow, noteText, useUpdates } from "@/features/update/appUpdate";
 
@@ -81,6 +82,8 @@ function NumberField(p: { id: string; label: string; value: number; min: number;
 export function SettingsDialog({ open, onOpenChange }: Props) {
   const themeMode = useThemeMode();
   const [s, setS] = useState<Settings | null>(null);
+  /** The language setting the window shows now (as saved when the dialog opened). */
+  const shownLanguage = useRef("system");
   const [kbps, setKbps] = useState(0);
   const [limited, setLimited] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +123,7 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
     api.settings().then(
       (v) => {
         setS(v);
+        shownLanguage.current = v.language;
         setLimited(v.speedLimit !== null);
         setKbps(v.speedLimit === null ? 1024 : Math.max(1, Math.round(v.speedLimit / KB)));
       },
@@ -137,7 +141,7 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
       setS(saved);
       onOpenChange(false);
       // Redraws the window in the chosen language (after the dialog has closed).
-      if (saved.language !== s.language) setLanguage(saved.language);
+      if (languageChanged(shownLanguage.current, saved.language)) setLanguage(saved.language);
     } catch (e) {
       setError(message(e));
     } finally {

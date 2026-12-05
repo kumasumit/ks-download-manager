@@ -11,6 +11,10 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 - **Theme** in Settings → Appearance: System default (follows the system, also while the app runs), Light or Dark. It applies at once and is remembered. The window's title bar follows it.
 - On a Mac, an update is installed in place: the app checks the release's signature, replaces itself and opens again, with no "cannot verify" prompt. It works from the release after this one, and only for signed releases; otherwise the disk image opens as before.
 
+### Fixed
+
+- Changing the language in Settings and pressing **Save** now redraws the window in the new language at once, not only after a restart.
+
 ### Changed
 
 - Moved `ks-utility` to its `dev` build with these two features (back to a tag before release).
