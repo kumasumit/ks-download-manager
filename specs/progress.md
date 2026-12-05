@@ -10,6 +10,7 @@ tags: [plan, progress]
 ## Next (after 0.6.1)
 
 - `DM-007` (the downloaded update stays after an in-place install) is fixed on `dev` with the app's own `remove_installed_updates` in `appupdate.rs`. ks-utility adds the generic `app_update::remove_installed_downloads` (KU-037) for its next tag: after the pin moves to that tag, replace our clean-up with the ks-utility call and keep the regression test `a_downloaded_update_is_deleted_once_that_version_runs`, which must still pass.
+- ks-utility KU-038 (`35bb707`, in the same tag) adds `Why::QuarantineRemains` (the quarantine could not be stripped, so the update goes to the hand-off). After the pin moves: map it in `appupdate.rs` and the interface to text in English and Hindi (`en.json`, `hi.json` or ks-utility's `common.*` catalogue if it ships the key; Hindi per its style guide), with a test.
 - Also on `dev`, unreleased: the engine crate carries the release version (User-Agent), and a test runs the real v0.6.1 asset list through the updater's matcher.
 
 ## 0.6.1 released 2026-12-05 (tag `v0.6.1` on `3c12cd0`, ks-utility `v0.25.0`, run 47504914066; owner approved, SHA256SUMS.sig verified with the suite key; first release 0.6.0 installs update to in place)
