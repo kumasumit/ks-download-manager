@@ -3,8 +3,9 @@
 //
 //   node scripts/release-notes.mjs <version> <platform: all|mac|windows|chrome> [artifacts dir] [--dev]
 //
-// --dev: the notes of a DEV build (a rehearsal): its files are named ks-download-manager-dev-…
-// and install next to the production app.
+// --dev=<X.Y.Z-dev+commit>: the notes of a DEV build (a rehearsal): its files are named
+// ks-download-manager-dev-<that version>-… and install next to the production app. A bare --dev
+// keeps the older names (ks-download-manager-dev-vX.Y.Z-…).
 //
 // The macOS signing (developer-id or ad-hoc) is read from the signing-macos-arm64.txt file the
 // mac build job leaves in the artifacts. The publish workflow adds the ks-utility version.
@@ -29,6 +30,16 @@ export function changelogSection(text, version) {
   return lines.slice(start + 1, end).join("\n").trim();
 }
 
+/** The release files' names: `dev` is false, true (older DEV names) or the DEV build's version. */
+export function fileNames(version, dev = false) {
+  if (typeof dev === "string" && dev) {
+    const stem = `ks-download-manager-dev-${dev}`;
+    return { dmg: `${stem}-macos-arm64.dmg`, exe: `${stem}-windows-x64-setup-beta.exe`, zip: `${stem}-extension.zip` };
+  }
+  const name = dev ? "ks-download-manager-dev" : "ks-download-manager";
+  return { dmg: `${name}-v${version}-macos-arm64.dmg`, exe: `${name}-v${version}-windows-x64-setup-beta.exe`, zip: `${name}-extension-v${version}.zip` };
+}
+
 export const NAMES = { mac: "macOS", windows: "Windows", chrome: "Chrome" };
 
 /** The changelog heading of a release: "0.2.0" for every platform, "macOS 0.2.1" for one. */
@@ -42,14 +53,14 @@ export function notes(changelog, version, platform, mac, { dev = false } = {}) {
   if (platform !== "all" && !(platform in NAMES)) throw new Error(`unknown platform "${platform}"`);
   const has = (p) => platform === "all" || platform === p;
   if (has("mac") && !["developer-id", "ad-hoc"].includes(mac)) throw new Error(`unknown macOS signing "${mac}"`);
-  const name = dev ? "ks-download-manager-dev" : "ks-download-manager";
+  const file = fileNames(version, dev);
   let out = dev
     ? `**DEV build ${version}**, for testing by hand: it installs next to the production app (KS Download Manager DEV, with its own data, browser host and DEV extension) and never replaces it. Not a release.\n\n`
     : "";
   out += `${changelogSection(changelog, headingOf(version, platform))}\n\n## Downloads\n\n`;
   if (has("mac")) {
     out += `### macOS 11 or later\n\n`;
-    out += `- Apple silicon (M1 and later; there is no Intel build): \`${name}-v${version}-macos-arm64.dmg\`\n\n`;
+    out += `- Apple silicon (M1 and later; there is no Intel build): \`${file.dmg}\`\n\n`;
     out += `Open the disk image and drag **KS Download Manager** to **Applications**.\n\n`;
     if (mac === "developer-id") {
       out += `The app is signed with a Developer ID and notarised by Apple.\n\n`;
@@ -63,12 +74,12 @@ export function notes(changelog, version, platform, mac, { dev = false } = {}) {
   }
   if (has("windows")) {
     out += `### Windows 10 and 11: Beta (not yet tested by hand)\n\n`;
-    out += `- \`${name}-v${version}-windows-x64-setup-beta.exe\` (installs for the current user, no administrator rights)\n\n`;
+    out += `- \`${file.exe}\` (installs for the current user, no administrator rights)\n\n`;
     out += `The installer is not code-signed. Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.\n\n`;
   }
   if (has("chrome")) {
     out += `### Chrome extension\n\n`;
-    out += `- \`${name}-extension-v${version}.zip\`: unzip it to a folder you keep, open \`chrome://extensions\`, turn on **Developer mode**, choose **Load unpacked** and pick that folder. See the README.\n\n`;
+    out += `- \`${file.zip}\`: unzip it to a folder you keep, open \`chrome://extensions\`, turn on **Developer mode**, choose **Load unpacked** and pick that folder. See the README.\n\n`;
   }
   out += `### Checking the files\n\n`;
   out += `Each file has a build-provenance attestation: \`gh attestation verify <file> -R ${REPO} --signer-workflow ${SIGNER}\`.\n\n`;
@@ -88,8 +99,9 @@ export function macSigning(dir) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const dev = args.includes("--dev");
-  const [version, platform, artifacts] = args.filter((a) => a !== "--dev");
+  const flag = args.find((a) => a === "--dev" || a.startsWith("--dev="));
+  const dev = flag === undefined ? false : flag === "--dev" ? true : flag.slice("--dev=".length);
+  const [version, platform, artifacts] = args.filter((a) => a !== flag);
   const mac = platform === "all" || platform === "mac" ? macSigning(artifacts ?? "artifacts") : undefined;
   process.stdout.write(notes(readFileSync(join(ROOT, "..", "CHANGELOG.md"), "utf8"), version, platform, mac, { dev }));
 }

@@ -120,4 +120,9 @@ test("a DEV build's notes say so and name the DEV files", () => {
   assert.match(dev, /ks-download-manager-dev-extension-v0\.1\.0\.zip/);
   assert.doesNotMatch(dev, /ks-download-manager-v0\.1\.0/);
   assert.doesNotMatch(notes(CL, "0.1.0", "all", "ad-hoc"), /DEV build|ks-download-manager-dev/);
+  // The DEV files carry the DEV version with its commit, as ks-utility names them.
+  const named = notes(CL, "0.1.0", "all", "ad-hoc", { dev: "0.1.0-dev+abc1234" });
+  assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-macos-arm64\.dmg/);
+  assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-windows-x64-setup-beta\.exe/);
+  assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-extension\.zip/);
 });

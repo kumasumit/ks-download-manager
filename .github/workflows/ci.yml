@@ -7,6 +7,9 @@ name: CI
 
 on:
   push:
+    # A push that changes only docs starts no CI (tags are never filtered, so a release always
+    # runs; pull requests are not filtered either).
+    paths-ignore: ["specs/**", "**/*.md", "docs/**"]
   pull_request:
   workflow_dispatch:
 

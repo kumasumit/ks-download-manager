@@ -4,6 +4,14 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-05
+
+### Changed
+
+- Release notes no longer show an empty bullet or the Windows Beta line twice.
+- DEV builds are quicker to rebuild, and their files are named with the DEV version and commit.
+- Moved `ks-utility` to its `dev` build (back to a tag before release).
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

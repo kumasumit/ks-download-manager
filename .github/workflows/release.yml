@@ -38,23 +38,28 @@ on:
         type: choice
         options: [all, mac, windows, chrome]
         default: all
+      production-commit:
+        description: "Production rehearsal: the full SHA of a commit on dev or main to build as a release would be (production variant, waits for the production approval, publishes nothing). Empty: a DEV build."
+        required: false
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref }}
-  # A newer DEV build replaces an older one still running; a release is never cancelled.
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  group: release-${{ github.ref }}-${{ inputs.platform || 'all' }}-${{ inputs.production-commit && 'rehearsal' || 'dev' }}
+  # A newer DEV build replaces an older one still running; a release and a production rehearsal are never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && !inputs.production-commit }}
 
 jobs:
   check:
-    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@main
+    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@dev
     permissions:
       contents: read
       actions: read # ks-utility's check looks up CI runs of the commit (DEV builds)
     with:
       version: ${{ inputs.version }}
       platform: ${{ inputs.platform || 'all' }}
+      production-commit: ${{ inputs.production-commit }}
       platforms: "mac windows chrome"
       set-version: node shared/scripts/set-version.mjs "$KS_TAG"
 
@@ -70,18 +75,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.check.outputs.production-commit }}
       - id: p
         env:
           KSDM_VERSION: ${{ needs.check.outputs.version }}
           KSDM_PLATFORM: ${{ needs.check.outputs.platform }}
           KSDM_NAME: ${{ needs.check.outputs.variant == 'dev' && 'ks-download-manager-dev' || 'ks-download-manager' }}
+          KSDM_DEV_VERSION: ${{ needs.check.outputs.dev-version }}
         run: |
-          P="$KSDM_NAME-v$KSDM_VERSION"
+          # A DEV build's files carry its version and commit (X.Y.Z-dev+commit), as ks-utility names them.
+          if [ -n "$KSDM_DEV_VERSION" ]; then P="$KSDM_NAME-$KSDM_DEV_VERSION"; X="$P-extension"; else P="$KSDM_NAME-v$KSDM_VERSION"; X="$KSDM_NAME-extension-v$KSDM_VERSION"; fi
           SRC=$(basename "$(jq -r .ffmpeg.source shared/src-tauri/sidecars.json)")
           f=""
           case "$KSDM_PLATFORM" in all|mac) f="$f $P-macos-arm64.dmg" ;; esac
           case "$KSDM_PLATFORM" in all|windows) f="$f $P-windows-x64-setup-beta.exe" ;; esac
-          case "$KSDM_PLATFORM" in all|chrome) f="$f $KSDM_NAME-extension-v$KSDM_VERSION.zip" ;; esac
+          case "$KSDM_PLATFORM" in all|chrome) f="$f $X.zip" ;; esac
           # The LGPL source of the bundled ffmpeg goes with every release that bundles it.
           case "$KSDM_PLATFORM" in all|mac|windows) f="$f $SRC" ;; esac
           echo "files=${f# }" >> "$GITHUB_OUTPUT"
@@ -98,6 +106,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.check.outputs.production-commit }}
       - run: |
           SRC=$(jq -r .ffmpeg.source shared/src-tauri/sidecars.json)
           SHA=$(jq -r .ffmpeg.sha256 shared/src-tauri/sidecars.json)
@@ -127,13 +136,14 @@ jobs:
       KSDM_TAG: ${{ needs.check.outputs.tag }}
       KSDM_VERSION: ${{ needs.check.outputs.version }}
       KSDM_APP: src-tauri/target/aarch64-apple-darwin/release/bundle/macos/KS Download Manager${{ needs.check.outputs.variant == 'dev' && ' DEV' || '' }}.app
-      KSDM_DMG: ${{ needs.check.outputs.variant == 'dev' && 'ks-download-manager-dev' || 'ks-download-manager' }}-v${{ needs.check.outputs.version }}-macos-arm64.dmg
+      KSDM_DMG: ${{ needs.check.outputs.dev-version && format('ks-download-manager-dev-{0}', needs.check.outputs.dev-version) || format('ks-download-manager-v{0}', needs.check.outputs.version) }}-macos-arm64.dmg
       # The DEV build (a rehearsal) adds the DEV overlay: its own identifier, name and icon.
       KSDM_CONFIG: ${{ needs.check.outputs.variant == 'dev' && '--config src-tauri/tauri.dev.conf.json' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.check.outputs.production-commit }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
@@ -167,17 +177,13 @@ jobs:
         run: |
           echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
-      # Caches only in a DEV build: a release compiles everything from the pinned sources.
-      - name: Cache Rust release build (DEV)
-        if: needs.check.outputs.variant == 'dev'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Cargo registry and target folder in a DEV build only (a release compiles from the pinned
+      # sources): ks-utility's shared action.
+      - name: Cargo caches (DEV)
+        uses: kumasumit/ks-utility/.github/actions/tauri-dev-cache@dev
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            shared/src-tauri/target
-          key: dev-release-fast-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: dev-release-fast-${{ runner.os }}-
+          variant: ${{ needs.check.outputs.variant }}
+          workspaces: shared/src-tauri -> target
       # The first part of the key changes with anything that changes how ffmpeg is built, so a
       # cache restored by it holds a current ffmpeg; the other pinned programs are re-fetched
       # when their pinned hash differs (sidecars.mjs).
@@ -279,7 +285,7 @@ jobs:
         working-directory: shared
     env:
       KSDM_TAG: ${{ needs.check.outputs.tag }}
-      KSDM_EXT_ZIP: ${{ needs.check.outputs.variant == 'dev' && 'ks-download-manager-dev' || 'ks-download-manager' }}-extension-v${{ needs.check.outputs.version }}.zip
+      KSDM_EXT_ZIP: ${{ needs.check.outputs.dev-version && format('ks-download-manager-dev-{0}-extension', needs.check.outputs.dev-version) || format('ks-download-manager-extension-v{0}', needs.check.outputs.version) }}.zip
       # The DEV build of the extension (extension/dev.json): its own ID, the DEV app's host.
       KSDM_EXT_BUILD: ${{ needs.check.outputs.variant == 'dev' && 'build:extension:dev' || 'build:extension' }}
       KSDM_EXT_ID: ${{ needs.check.outputs.variant == 'dev' && 'mhgmalnfheamcgcongjgdmepagonmmbc' || 'ikplfdbdfikcokpegkapjdedlgifmkbe' }}
@@ -288,6 +294,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.check.outputs.production-commit }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
@@ -332,6 +339,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.check.outputs.production-commit }}
       - name: Cache key
         id: key
         run: echo "key=dev-ffmpeg-windows-x86_64-$( (jq -c '[.ffmpeg, .zlib]' shared/src-tauri/sidecars.json; cat shared/scripts/build-ffmpeg.sh) | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
@@ -367,7 +375,7 @@ jobs:
     env:
       KSDM_TAG: ${{ needs.check.outputs.tag }}
       KSDM_VERSION: ${{ needs.check.outputs.version }}
-      KSDM_SETUP: ${{ needs.check.outputs.variant == 'dev' && 'ks-download-manager-dev' || 'ks-download-manager' }}-v${{ needs.check.outputs.version }}-windows-x64-setup-beta.exe
+      KSDM_SETUP: ${{ needs.check.outputs.dev-version && format('ks-download-manager-dev-{0}', needs.check.outputs.dev-version) || format('ks-download-manager-v{0}', needs.check.outputs.version) }}-windows-x64-setup-beta.exe
       KSDM_CONFIG: ${{ needs.check.outputs.variant == 'dev' && '--config src-tauri/tauri.dev.conf.json' || '' }}
       # The installer test checks the DEV identity in a DEV build.
       KSDM_DEV: ${{ needs.check.outputs.variant == 'dev' && '1' || '' }}
@@ -375,6 +383,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.check.outputs.production-commit }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
@@ -393,16 +402,11 @@ jobs:
         run: |
           echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
-      - name: Cache Rust release build (DEV)
-        if: needs.check.outputs.variant == 'dev'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Cargo caches (DEV)
+        uses: kumasumit/ks-utility/.github/actions/tauri-dev-cache@dev
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            shared/src-tauri/target
-          key: dev-release-fast-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: dev-release-fast-${{ runner.os }}-
+          variant: ${{ needs.check.outputs.variant }}
+          workspaces: shared/src-tauri -> target
       - run: npm ci
       - name: Bundled programs (hash-checked; ffmpeg from the cross build)
         run: node scripts/sidecars.mjs x86_64-pc-windows-msvc --ffmpeg-from ffmpeg-windows
@@ -427,7 +431,7 @@ jobs:
   publish:
     needs: [check, plan, ffmpeg-source, mac, extension, ffmpeg-windows, windows]
     if: ${{ !cancelled() && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml@main
+    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml@dev
     permissions:
       contents: write
       id-token: write
@@ -443,7 +447,7 @@ jobs:
       files: ${{ needs.plan.outputs.files }}
       title: KS Download Manager ${{ needs.check.outputs.heading }}
       ks-utility: ${{ needs.check.outputs.ks-utility }}
-      signing: |
-        ${{ needs.mac.outputs.signing == 'developer-id' && 'macOS: signed with a Developer ID and notarised by Apple.' || 'macOS: not signed with an Apple Developer ID (signed ad hoc).' }}
-        Windows (Beta): not code-signed.
-      notes: node shared/scripts/release-notes.mjs "$KS_VERSION" "$KS_PLATFORM" artifacts ${{ needs.check.outputs.variant == 'dev' && '--dev' || '' }} > notes.md
+      # One line, no trailing newline (the workflow makes a bullet of each line); the Beta
+      # line for Windows is ks-utility's.
+      signing: "${{ needs.mac.outputs.signing == 'developer-id' && 'macOS: signed with a Developer ID and notarised by Apple.' || 'macOS: not signed with an Apple Developer ID (signed ad hoc).' }}"
+      notes: node shared/scripts/release-notes.mjs "$KS_VERSION" "$KS_PLATFORM" artifacts ${{ needs.check.outputs.dev-version && format('--dev={0}', needs.check.outputs.dev-version) || '' }} > notes.md
