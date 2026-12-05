@@ -364,6 +364,34 @@ mod tests {
         assert_eq!(repo().releases_api_url(), format!("https://api.github.com/repos/{REPO}/releases?per_page={}", app_update::RELEASES_PER_PAGE));
     }
 
+    /// The real asset list of the published v0.6.1 release (test-data/release-v0.6.1.json, as the
+    /// GitHub API returned it) goes through the same rules as a check: an installed 0.6.0 (and
+    /// 0.5.1) is offered this release's own file for its system, and 0.6.1 is up to date.
+    #[test]
+    fn the_published_release_is_found_by_older_versions() {
+        let list = format!("[{}]", include_str!("../test-data/release-v0.6.1.json"));
+        let offer = |p, current: &str| {
+            let tagged = app_update::parse_releases(&list, &repo(), p).expect("the release is read");
+            let asset = app_update::pick_asset(&tagged.release.assets, p, &repo());
+            app_update::decide(&tagged.release, current, asset)
+        };
+        for current in ["0.5.1", "0.6.0"] {
+            match offer(Platform::MacosArm64, current) {
+                Outcome::Available { version, asset } => {
+                    assert_eq!(version, "0.6.1");
+                    assert_eq!(asset.name, "ks-download-manager-v0.6.1-macos-arm64.dmg");
+                }
+                _ => panic!("{current} on a Mac is offered the disk image"),
+            }
+            match offer(Platform::WindowsX64, current) {
+                Outcome::Available { asset, .. } => assert_eq!(asset.name, "ks-download-manager-v0.6.1-windows-x64-setup-beta.exe"),
+                _ => panic!("{current} on Windows is offered the installer"),
+            }
+        }
+        assert!(matches!(offer(Platform::MacosArm64, "0.6.1"), Outcome::UpToDate { .. }));
+        assert!(app_update::parse_releases(&list, &repo(), Platform::Chrome).is_some());
+    }
+
     /// The DEV build never checks, never offers a production file.
     #[cfg(feature = "dev")]
     #[test]
