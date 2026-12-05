@@ -6,6 +6,10 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [0.6.1] - 2026-12-05
 
+### Fixed
+
+- **Download video** list: a key pressed right after opening it (Space or Enter, to play or pause the video) no longer starts a download. The list opens with nothing selected; the arrow keys move into it.
+
 ### Changed
 
 - Release notes no longer show an empty bullet or the Windows Beta line twice.

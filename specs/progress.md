@@ -7,6 +7,14 @@ tags: [plan, progress]
 
 # Progress
 
+## 0.6.1 (DEV only, 2026-12-05; cannot release before ks-utility's next tag)
+
+Pinned to ks-utility `dev` `3318c4f` (callers at `@dev`), so it waits for the next ks-utility tag. Warm DEV build (run [47482767782](https://github.com/kumasumit/ks-download-manager/actions/runs/47482767782), second run on the same commit `df49669`): **6 min 31 s** start to finish; the installers are ready sooner (Mac 2 min 33 s, Windows about 4 min 25 s after the start), the rest is ks-utility's draft and verify jobs (about 2 min). Slowest job: Windows 231 s; Mac 138 s. Cold run (new cache keys): 18 min. Target of 5 minutes to installable files is met; the 5 minutes for the whole run is not. Before: 7 min 33 s (0.5.0 DEV).
+
+Done: `scripts/prepush.sh` (+ `prepush.config.sh`), shared `tauri-dev-cache` action (replaces our own cache steps), `paths-ignore` on CI pushes, the `production-commit` input (production rehearsal; not run: it waits for the owner's approval in `production`), DEV file names `ks-download-manager-dev-<X.Y.Z>-dev+<commit>-…`, release notes without the empty bullet or the second Windows Beta line (checked in the run's notes artifact). Not done on purpose: `ci-workflow` and skipping tests on `ci-passed`, because our DEV build jobs run no tests (CI runs them), so nothing is skipped.
+
+Video button: **Vimeo** player page: button present and working (stand-in host). **Vimeo watch page** and **Dailymotion watch page**: not testable headless (Cloudflare challenge; Dailymotion sign-up wall and consent banner), so the owner checks Dailymotion in their own Chrome. The Dailymotion download without a click: **cause found** (the list put the focus on its first choice, so Space or Enter picked "Best available"), fixed with a regression test and checked in real Chrome: `DM-005`. `DM-006` (keyboard-only: the button hides while idle) is open.
+
 **0.6.0 released 2026-12-05 (04:49 UTC)**, tag `v0.6.0` on `d05a0ab` (ks-utility `v0.24.0`, run [47471272181](https://github.com/kumasumit/ks-download-manager/actions/runs/47471272181)): Mac, Windows (Beta) and the extension, with a signed `SHA256SUMS.sig`, with the owner's approval. The first in-place Mac update is the release after this one. Open: `DM-004` (Hindi "Appearance" wording, owner's review); the next round adopts ks-utility's speed-up (`prepush.sh`, `tauri-dev-cache`, `ci-workflow`, `paths-ignore`) and measures a warm DEV build.
 
 ## 0.6.0 candidate: in-place Mac update and Theme (2026-12-05, full lane)

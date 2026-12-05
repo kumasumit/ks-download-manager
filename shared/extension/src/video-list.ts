@@ -39,11 +39,16 @@ export function entries(
   ];
 }
 
-/** The entry an arrow, Home or End key moves to; null for any other key. */
+/**
+ * The entry an arrow, Home or End key moves to; null for any other key (Space and Enter included,
+ * so a key meant for the video never picks an entry). `at` is the focused entry, or -1 when the
+ * focus is not on an entry: the list opens that way, so a key pressed right after opening it
+ * (to play or pause the video, say) starts no download.
+ */
 export function moveTo(key: string, at: number, count: number): number | null {
   if (count === 0) return null;
   if (key === "ArrowDown") return (at + 1) % count;
-  if (key === "ArrowUp") return (at - 1 + count) % count;
+  if (key === "ArrowUp") return at < 0 ? count - 1 : (at - 1 + count) % count;
   if (key === "Home") return 0;
   if (key === "End") return count - 1;
   return null;

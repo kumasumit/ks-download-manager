@@ -226,11 +226,16 @@ function start() {
     return b;
   }
 
-  /** Puts these in the list and the focus on its first choice. */
+  /**
+   * Puts these in the list. The focus stays on the button, not on a choice: a key pressed after
+   * opening the list (Space or Enter, to play or pause the video) would otherwise pick the first
+   * choice and start a download nobody clicked (DM-005). An arrow key moves into the list.
+   */
   function fill(...rows: HTMLElement[]) {
+    const inside = list.contains(root.activeElement);
     list.replaceChildren(...rows);
     list.hidden = false;
-    list.querySelector("button")?.focus({ preventScroll: true });
+    if (inside) main.focus({ preventScroll: true }); // the choice that had the focus is gone
     place();
     rest();
   }
@@ -308,10 +313,10 @@ function start() {
     }
     const items = [...list.querySelectorAll("button")];
     const at = items.indexOf(root.activeElement as HTMLButtonElement);
-    const to = moveTo(e.key, at < 0 ? 0 : at, items.length);
+    const to = moveTo(e.key, at, items.length);
     if (to === null) return;
     e.preventDefault();
-    items[at < 0 ? 0 : to].focus();
+    items[to].focus();
   });
   // A click anywhere else closes the list (also one that goes to another frame).
   document.addEventListener(

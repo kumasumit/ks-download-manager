@@ -174,3 +174,14 @@ test("a web page cannot press the list or ask for a lookup", () => {
   assert.equal(content.match(/!e\.isTrusted|if \(e\.isTrusted\)/g)?.length, 3);
   assert.equal(JSON.parse(file("manifest.json")).externally_connectable, undefined);
 });
+
+// issue: DM-005
+test("a key pressed right after opening the list picks nothing: only arrows, Home and End move into it", () => {
+  // The list opens with no entry focused (at = -1): Space and Enter are not moves, so the browser
+  // gives them to the page's video, and no entry fires a click.
+  for (const key of [" ", "Space", "Enter", "Tab", "a"]) assert.equal(moveTo(key, -1, 3), null, key);
+  assert.equal(moveTo("ArrowDown", -1, 3), 0);
+  assert.equal(moveTo("ArrowUp", -1, 3), 2);
+  assert.equal(moveTo("Home", -1, 3), 0);
+  assert.equal(moveTo("End", -1, 3), 2);
+});

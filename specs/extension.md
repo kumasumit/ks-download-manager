@@ -51,3 +51,5 @@ Compared: a custom URL scheme (any website or program can trigger it, no answer 
 ## Not yet
 - Windows: the registry entry for the host manifest, a named pipe instead of the socket, and starting the app (Release stage).
 - Brave and other Chromium browsers keep host manifests in other folders; only Chrome and Edge are set up.
+
+- **Keyboard (0.6.1, DM-005):** the quality list opens with the focus on the Download video button, never on a choice, so Space or Enter (meant for the video) picks nothing. ArrowDown, ArrowUp, Home and End move into the list; Enter or Space on a focused choice picks it; Esc closes it and returns to the button.
