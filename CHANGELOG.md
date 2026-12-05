@@ -4,6 +4,14 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-05
+
+### Fixed
+
+- Windows: the download details show the folder without the `\\?\` prefix.
+- A tiny download shows 100% and Done as soon as its file is written, also when the size was not known.
+- The downloaded update installer is removed after an in-place update.
+
 ## [0.6.1] - 2026-12-05
 
 ### Fixed
