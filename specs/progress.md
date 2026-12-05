@@ -7,6 +7,11 @@ tags: [plan, progress]
 
 # Progress
 
+## Next (after 0.6.1)
+
+- `DM-007` (the downloaded update stays after an in-place install) is fixed on `dev` with the app's own `remove_installed_updates` in `appupdate.rs`. ks-utility adds the generic `app_update::remove_installed_downloads` (KU-037) for its next tag: after the pin moves to that tag, replace our clean-up with the ks-utility call and keep the regression test `a_downloaded_update_is_deleted_once_that_version_runs`, which must still pass.
+- Also on `dev`, unreleased: the engine crate carries the release version (User-Agent), and a test runs the real v0.6.1 asset list through the updater's matcher.
+
 ## 0.6.1 released 2026-12-05 (tag `v0.6.1` on `3c12cd0`, ks-utility `v0.25.0`, run 47504914066; owner approved, SHA256SUMS.sig verified with the suite key; first release 0.6.0 installs update to in place)
 
 Pinned to ks-utility `dev` `3318c4f` (callers at `@dev`), so it waits for the next ks-utility tag. Warm DEV build (run [47482767782](https://github.com/kumasumit/ks-download-manager/actions/runs/47482767782), second run on the same commit `df49669`): **6 min 31 s** start to finish; the installers are ready sooner (Mac 2 min 33 s, Windows about 4 min 25 s after the start), the rest is ks-utility's draft and verify jobs (about 2 min). Slowest job: Windows 231 s; Mac 138 s. Cold run (new cache keys): 18 min. Target of 5 minutes to installable files is met; the 5 minutes for the whole run is not. Before: 7 min 33 s (0.5.0 DEV).
