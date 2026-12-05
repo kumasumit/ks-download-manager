@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { setVersion, versionOf } from "../set-version.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
-const FILES = ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "src-tauri/Cargo.lock", "extension/manifest.json"];
+const FILES = ["package.json", "src-tauri/tauri.conf.json", "src-tauri/Cargo.toml", "src-tauri/Cargo.lock", "src-tauri/engine/Cargo.toml", "extension/manifest.json"];
 
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), "set-version-"));
@@ -28,8 +28,9 @@ test("a good tag writes the version into every file", () => {
     assert.match(readFileSync(join(dir, "src-tauri/Cargo.toml"), "utf8"), /^version = "1\.20\.3"$/m);
     const lock = readFileSync(join(dir, "src-tauri/Cargo.lock"), "utf8");
     assert.match(lock, /name = "ks-download-manager"\nversion = "1\.20\.3"\n/);
-    // Only our package's entry changes; the engine crate keeps its placeholder.
-    assert.match(lock, /name = "engine"\nversion = "0\.0\.0"\n/);
+    // The engine crate carries it too: its User-Agent says "KS-Download-Manager/<version>".
+    assert.match(lock, /name = "engine"\nversion = "1\.20\.3"\n/);
+    assert.match(readFileSync(join(dir, "src-tauri/engine/Cargo.toml"), "utf8"), /name = "engine"\nversion = "1\.20\.3"\n/);
   } finally {
     rmSync(dir, { recursive: true });
   }

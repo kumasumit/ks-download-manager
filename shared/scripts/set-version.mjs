@@ -48,8 +48,13 @@ export function edits(version) {
     ["src-tauri/Cargo.toml", (t, f, n = eolOf(t)) => once(t, `${n}version = "0.0.0"${n}`, `${n}version = "${version}"${n}`, f)],
     [
       "src-tauri/Cargo.lock",
-      (t, f, n = eolOf(t)) => once(t, `name = "ks-download-manager"${n}version = "0.0.0"${n}`, `name = "ks-download-manager"${n}version = "${version}"${n}`, f),
+      (t, f, n = eolOf(t)) => {
+        const ours = once(t, `name = "ks-download-manager"${n}version = "0.0.0"${n}`, `name = "ks-download-manager"${n}version = "${version}"${n}`, f);
+        return once(ours, `name = "engine"${n}version = "0.0.0"${n}`, `name = "engine"${n}version = "${version}"${n}`, f);
+      },
     ],
+    // The engine crate reports its own version in the User-Agent it sends ("KS-Download-Manager/X.Y.Z").
+    ["src-tauri/engine/Cargo.toml", (t, f, n = eolOf(t)) => once(t, `name = "engine"${n}version = "0.0.0"${n}`, `name = "engine"${n}version = "${version}"${n}`, f)],
     ["extension/manifest.json", (t, f) => once(t, '"version": "0.0.0"', `"version": "${version}"`, f)],
   ];
 }
