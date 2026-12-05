@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { api, message } from "./api";
 import { msgText, t } from "@/lib/i18n";
+import { displayPath } from "./displayPath";
 import { formatBytes, formatSpeedOrZero, formatTimeLeft } from "./format";
 import { cannotPauseText, type ConnectionTick, type Download, VIDEO_OUTDATED, cannotPause, isMkvVideo, mediaOf } from "./types";
 import { codecName, qualityLabel, type Media } from "./quality";
@@ -75,13 +76,13 @@ function ConnectionRow({ index, c }: { index: number; c: ConnectionTick | null }
 export function DownloadDetails({ d }: { d: Download }) {
   const running = d.status === "downloading";
   const left = running && d.size !== null && d.speed > 0 ? (d.size - d.received) / d.speed : null;
-  const folder = d.path.replace(/[\\/][^\\/]*$/, "");
+  const folder = displayPath(d.path).replace(/[\\/][^\\/]*$/, "");
   const media = mediaOf(d);
   return (
     <section aria-label={t("details.label", { name: d.name })} className="flex h-56 shrink-0 flex-col gap-3 overflow-hidden border-t bg-muted/20 p-3 text-sm">
       <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <span className="text-muted-foreground">{t("details.file")}</span>
-        <span className="truncate" title={d.path}>{d.name}</span>
+        <span className="truncate" title={displayPath(d.path)}>{d.name}</span>
         <span className="text-muted-foreground">{t("details.folder")}</span>
         <span className="truncate" title={folder}>{folder}</span>
         <span className="text-muted-foreground">{t("details.link")}</span>

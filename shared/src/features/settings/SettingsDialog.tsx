@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { setLanguage, t, type TextKey } from "@/lib/i18n";
 import { api, message, type LeftoverItem, type Settings } from "@/features/downloads/api";
+import { displayPath } from "@/features/downloads/displayPath";
 import { formatBytes } from "@/features/downloads/format";
 import type { Category } from "@/features/downloads/types";
 import { isDevVersion, THEME_MODES, type ThemeMode } from "ks-utility";
@@ -434,8 +435,8 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
                             onChange={(e) => tick(l.path, e.target.checked)}
                             className="size-3.5 shrink-0 accent-primary"
                           />
-                          <span className="flex-1 truncate" title={l.path}>
-                            {l.path}
+                          <span className="flex-1 truncate" title={displayPath(l.path)}>
+                            {displayPath(l.path)}
                           </span>
                           <span className="tabular-nums text-muted-foreground">{formatBytes(l.size)}</span>
                         </label>
