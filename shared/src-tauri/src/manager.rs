@@ -1396,7 +1396,15 @@ impl Manager {
             EngineError::Cancelled => RunError::Cancelled,
             e => RunError::Failed(engine_message(&e)),
         })?;
+        // Every byte is on disk: show 100% now, whatever the size was and however short the
+        // transfer was, before the file is marked and renamed (DM-009).
+        self.report_written(record.id, outcome.bytes);
+        let finishing = Instant::now();
         self.complete(record.id, &path, &part).await?;
+        // For a slow machine's report: marking and renaming a finished file should take no time.
+        if finishing.elapsed() >= Duration::from_secs(1) {
+            eprintln!("finishing {} took {:?} (marking and renaming)", path.display(), finishing.elapsed());
+        }
         let _ = std::fs::remove_file(&owner);
         Ok(outcome)
     }
@@ -1883,6 +1891,24 @@ impl Manager {
         (removed, kept.len())
     }
 
+    /// Sends a last tick for a download whose bytes are all written: complete, with its size
+    /// (known now even when the server never said), so the row reads 100% at once. A transfer
+    /// can end before the first periodic tick.
+    fn report_written(&self, id: u64, bytes: u64) {
+        let tick = {
+            let mut inner = self.lock();
+            if let Some(r) = inner.records.iter_mut().find(|r| r.id == id) {
+                r.size = Some(bytes);
+                r.received = bytes;
+            }
+            if !inner.running.contains_key(&id) {
+                return;
+            }
+            Tick { id, size: Some(bytes), received: bytes, speed: 0.0, connections: Vec::new(), merging: false, stalled: false }
+        };
+        self.events.progress(&[tick]);
+    }
+
     /// Reads every running download's progress and sends one batched event.
     pub fn tick(&self) -> Totals {
         let ticks: Vec<Tick> = {
@@ -2214,6 +2240,9 @@ mod tests {
         }
         fn progress(&self, ticks: &[Tick]) {
             self.0.lock().unwrap().push(format!("progress {}", ticks.len()));
+            for t in ticks {
+                self.0.lock().unwrap().push(format!("tick {} {}/{:?}", t.id, t.received, t.size));
+            }
         }
         fn queues(&self, queues: &[Queue]) {
             self.0.lock().unwrap().push(format!("queues {}", queues.len()));
@@ -2826,6 +2855,60 @@ mod tests {
         // A plain web page is refused, never saved.
         assert_eq!(m.probe("https://example.com/").await.unwrap_err().code(), "error.webPage");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A one-file HTTP server on this machine: `body` with a length, or chunked (size unknown).
+    fn tiny_server(body: &'static [u8], chunked: bool) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut s) = stream else { continue };
+                std::thread::spawn(move || {
+                    let mut buf = [0u8; 4096];
+                    let n = s.read(&mut buf).unwrap_or(0);
+                    let head = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let get = head.starts_with("GET");
+                    let reply = if chunked {
+                        format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+                    } else {
+                        format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len())
+                    };
+                    let _ = s.write_all(reply.as_bytes());
+                    if get {
+                        if chunked {
+                            let _ = s.write_all(format!("{:x}\r\n", body.len()).as_bytes());
+                            let _ = s.write_all(body);
+                            let _ = s.write_all(b"\r\n0\r\n\r\n");
+                        } else {
+                            let _ = s.write_all(body);
+                        }
+                    }
+                });
+            }
+        });
+        format!("http://127.0.0.1:{port}/SHA256SUMS")
+    }
+
+    // issue: DM-009
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_tiny_download_reaches_100_percent_and_done_at_once() {
+        for chunked in [false, true] {
+            let dir = temp_dir();
+            let (m, log) = manager(&dir, &[]);
+            let url = tiny_server(b"0123456789abcdef  file.zip\n", chunked);
+            let started = Instant::now();
+            let r = m.add(&url, "SHA256SUMS", dir.to_str().unwrap(), true, None).await.unwrap();
+            wait_until(&m, |l| l.iter().any(|x| x.id == r.id && x.status == Status::Finished)).await;
+            assert!(started.elapsed() < Duration::from_secs(3), "chunked={chunked}: {:?}", started.elapsed());
+            let done = get(&m, r.id);
+            assert_eq!((done.received, done.size), (27, Some(27)), "chunked={chunked}");
+            // The row was told 100% with the real size before the first periodic tick.
+            let ticks = log.0.lock().unwrap().iter().filter(|l| l.starts_with("tick ")).cloned().collect::<Vec<_>>();
+            assert!(ticks.contains(&format!("tick {} 27/Some(27)", r.id)), "chunked={chunked}: {ticks:?}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     /// A real file from a public test server: added, paused after 2 s, resumed from where
