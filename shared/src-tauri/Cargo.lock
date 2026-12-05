@@ -2208,7 +2208,7 @@ dependencies = [
 [[package]]
 name = "ks-utility"
 version = "0.0.0"
-source = "git+https://github.com/kumasumit/ks-utility?rev=3318c4fd4830a39c805f9dce0ce5bdf5e5f3f473#3318c4fd4830a39c805f9dce0ce5bdf5e5f3f473"
+source = "git+https://github.com/kumasumit/ks-utility?tag=v0.25.0#3318c4fd4830a39c805f9dce0ce5bdf5e5f3f473"
 dependencies = [
  "ed25519-dalek",
 ]
