@@ -56,14 +56,17 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   const [folderChosen, setFolderChosen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** Plain notes (not errors): a field was empty and took its default (DM-017). */
-  const [notes, setNotes] = useState<string[]>([]);
+  /** Raised by a button or Enter after a failed look-up: the link is looked up again, and says so (DM-021). */
+  const [retry, setRetry] = useState(0);
+  /** Plain notes (not errors): a field was empty and took its default (DM-017), each with the field it belongs to. */
+  const [notes, setNotes] = useState<{ text: string; field: "name" | "folder" | null }[]>([]);
   /** Playlist links: the ticked entries (by position) and the number prefix. */
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [numbered, setNumbered] = useState(true);
   /** A single video's chosen height; BEST for the best available. */
   const [quality, setQuality] = useState(BEST);
   const probeFor = useRef("");
+  const retryNow = useRef(false);
   const nameTypedNow = useRef(false);
   nameTypedNow.current = nameTyped;
   const urlInput = useRef<HTMLInputElement>(null);
@@ -131,7 +134,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
     setProbing(true);
     probeFor.current = u;
     // The link the dialog was opened with is looked up at once; a typed one when it settles.
-    const wait = u === initialUrl ? 0 : 400;
+    const wait = u === initialUrl || retryNow.current ? 0 : 400;
+    retryNow.current = false;
     const timer = setTimeout(() => {
       api.probe(u).then(
         (p) => {
@@ -150,7 +154,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
       );
     }, wait);
     return () => clearTimeout(timer);
-      }, [url, initialUrl, initialHeight]);
+  }, [url, initialUrl, initialHeight, retry]);
 
   /** One message at a time: an error replaces the notes, and notes replace the error (DM-017). */
   const showError = (text: string) => {
@@ -195,7 +199,12 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
       showError(t("add.checking"));
       return;
     }
-    if (!probe) return; // the look-up failed: its message is already shown
+    if (!probe) {
+      // The look-up failed earlier and its message was just cleared: look again, so the answer (or the same error) shows (DM-021).
+      retryNow.current = true;
+      setRetry((n) => n + 1);
+      return;
+    }
     if (probe.playlist && ticked.size === 0) {
       showError(t("add.tickOne"));
       return;
@@ -206,14 +215,14 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
       if (r.notes.length === 0) return;
       setName(r.name);
       setFolder(r.folder);
-      setNotes(r.notes.map((k) => t(k)));
+      setNotes(r.notes.map((k) => ({ text: t(k), field: k.toLowerCase().includes("name") ? "name" : "folder" })));
       return;
     }
     if (probe.playlist && folder.trim() === "") {
       const fallback = await api.defaultFolder().catch(() => "");
       if (fallback.trim() === "") return;
       setFolder(fallback);
-      setNotes([t("add.folderDefault")]);
+      setNotes([{ text: t("add.folderDefault"), field: "folder" }]);
       return;
     }
     void add(start);
@@ -330,6 +339,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
               <Input id="add-name" value={name} onChange={(e) => {
                   setName(e.target.value);
                   setNameTyped(e.target.value !== "");
+                  setNotes((n) => n.filter((x) => x.field !== "name"));
                 }}
                 disabled={!probe} spellCheck={false} />
               {hasReplacedChars(name) && (
@@ -348,6 +358,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
                 onChange={(e) => {
                   setFolder(e.target.value);
                   setFolderChosen(true);
+                  setNotes((n) => n.filter((x) => x.field !== "folder"));
                 }}
                 spellCheck={false}
               />
@@ -362,7 +373,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
 
           {notes.length > 0 && (
             <p role="status" className="text-sm text-muted-foreground">
-              {notes.join(" ")}
+              {notes.map((n) => n.text).join(" ")}
             </p>
           )}
 

@@ -27,7 +27,7 @@ const STAND_IN = `
   if (location.search === "?playlist") answers.probe_url = { kind: "video", name: "", size: null, resumable: true, category: "video", bestHeight: null, qualities: [], playlist: { title: "Two", entries: [1, 2].map((i) => ({ index: i, url: "https://www.youtube.com/watch?v=" + i, title: "Item " + i, duration: 60, unavailable: false, hasThumbnail: false })) } };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = { transformCallback: () => 1, unregisterCallback() {}, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
-    invoke: async (cmd, args) => { window.__calls.push([cmd, args]); if (cmd === "take_add_request") { const r = request; request = null; return r; } if (cmd === "add_download") return { id: 1 }; return answers[cmd] ?? null; } };`;
+    invoke: async (cmd, args) => { window.__calls.push([cmd, args]); if (cmd === "take_add_request") { const r = request; request = null; return r; } if (cmd === "add_download") return { id: 1 }; if (cmd === "probe_url" && location.search === "?fail") { await new Promise((r) => setTimeout(r, 600)); throw { code: "engine.cantFind", params: { host: "x" } }; } return answers[cmd] ?? null; } };`;
 
 let server, chrome, profile, cdp, url;
 
@@ -259,6 +259,46 @@ test("the main window needs no sideways scroll at the smallest size, with a down
     const bar = await js(`(() => { const h = document.querySelector("header[role=toolbar]"); const r = h.getBoundingClientRect(); return [...h.querySelectorAll("button, input")].every((b) => { const x = b.getBoundingClientRect(); return x.right <= innerWidth + 1 && x.left >= -1; }) && r.height < 130; })()`);
     assert.deepEqual(wide, [], `${width}x${height}: something scrolls sideways`);
     assert.equal(bar, true, `${width}x${height}: the toolbar fits`);
+  }
+  await cdp("Emulation.clearDeviceMetricsOverride");
+});
+
+// issue: DM-021
+test("the Download button after a failed look-up looks again and shows the answer, like Enter", { skip }, async () => {
+  await cdp("Page.navigate", { url: url + "?fail" });
+  await sleep(800);
+  await js(`document.getElementById("add-url")?.focus()`);
+  await setValue("add-url", "http://x");
+  await until(`[...document.querySelectorAll("[role=alert]")].some((e) => e.textContent.includes("Can't find the server x"))`);
+  await clickButton("Download now");
+  await until(`document.body.textContent.includes("Checking the link")`);
+  await until(`[...document.querySelectorAll("[role=alert]")].some((e) => e.textContent.includes("Can't find the server x"))`);
+  assert.equal(await added(), false);
+});
+
+// issue: DM-023
+test("a note goes as soon as its own field is edited", { skip }, async () => {
+  await typed();
+  await setValue("add-name", "");
+  await setValue("add-folder", "");
+  await sleep(200);
+  await enter();
+  await until(`[...document.querySelectorAll("[role=status]")].some((e) => e.textContent.includes("The folder was empty"))`);
+  await setValue("add-folder", "/Users/x/Other");
+  await sleep(300);
+  const m = await messages();
+  assert.equal(m.some((x) => x.includes("The folder was empty")), false, m.join(" | "));
+});
+
+// issue: DM-022
+test("the Name column keeps about 30% of the list at every width; Speed and Size go before it shrinks", { skip }, async () => {
+  await cdp("Page.navigate", { url: url + "?list" });
+  await sleep(800);
+  for (const width of [820, 700, 656, 900, 1100, 1280, 1600]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 600, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    const r = await js(`(() => { const t = document.querySelector("[role=grid]"); const l = t.parentElement.getBoundingClientRect().width; const n = t.querySelector("th").getBoundingClientRect().width; return { l, n }; })()`);
+    assert.ok(r.n >= 0.3 * r.l - 1 && r.n >= 170, `${width}: Name is ${Math.round(r.n)} of ${Math.round(r.l)}`);
   }
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
