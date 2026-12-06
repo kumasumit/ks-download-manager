@@ -34,10 +34,10 @@ export function changelogSection(text, version) {
 export function fileNames(version, dev = false) {
   if (typeof dev === "string" && dev) {
     const stem = `ks-download-manager-dev-${dev}`;
-    return { dmg: `${stem}-macos-arm64.dmg`, exe: `${stem}-windows-x64-setup-beta.exe`, zip: `${stem}-extension.zip` };
+    return { dmg: `${stem}-macos-arm64.dmg`, exe: `${stem}-windows-x64-setup.exe`, zip: `${stem}-extension.zip` };
   }
   const name = dev ? "ks-download-manager-dev" : "ks-download-manager";
-  return { dmg: `${name}-v${version}-macos-arm64.dmg`, exe: `${name}-v${version}-windows-x64-setup-beta.exe`, zip: `${name}-extension-v${version}.zip` };
+  return { dmg: `${name}-v${version}-macos-arm64.dmg`, exe: `${name}-v${version}-windows-x64-setup.exe`, zip: `${name}-extension-v${version}.zip` };
 }
 
 export const NAMES = { mac: "macOS", windows: "Windows", chrome: "Chrome" };
@@ -73,7 +73,7 @@ export function notes(changelog, version, platform, mac, { dev = false } = {}) {
     }
   }
   if (has("windows")) {
-    out += `### Windows 10 and 11: Beta (not yet tested by hand)\n\n`;
+    out += `### Windows 10 and 11\n\n`;
     out += `- \`${file.exe}\` (installs for the current user, no administrator rights)\n\n`;
     out += `The installer is not code-signed. Windows SmartScreen shows "Windows protected your PC": choose **More info → Run anyway**.\n\n`;
   }

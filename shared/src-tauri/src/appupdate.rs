@@ -417,6 +417,28 @@ mod tests {
         assert!(app_update::parse_releases(&list, &repo(), Platform::Chrome).is_some());
     }
 
+    /// Windows is no longer a Beta, so 0.6.2's installer has no `-beta` in its name: an installed 0.6.1 (and 0.6.0)
+    /// still finds it, because the rules look for an x64 installer, not for a word.
+    #[test]
+    fn an_installer_without_beta_in_its_name_is_offered_to_older_versions() {
+        let name = "ks-download-manager-v0.6.2-windows-x64-setup.exe";
+        let list = format!(
+            r#"[{{"tag_name":"v0.6.2","draft":false,"prerelease":false,"assets":[{{"name":"{name}","size":9,"digest":"sha256:{}","browser_download_url":"https://github.com/{REPO}/releases/download/v0.6.2/{name}"}}]}}]"#,
+            "c".repeat(64)
+        );
+        for current in ["0.6.1", "0.6.0"] {
+            let tagged = app_update::parse_releases(&list, &repo(), Platform::WindowsX64).expect("the release is read");
+            let asset = app_update::pick_asset(&tagged.release.assets, Platform::WindowsX64, &repo());
+            match app_update::decide(&tagged.release, current, asset) {
+                Outcome::Available { version, asset } => {
+                    assert_eq!(version, "0.6.2");
+                    assert_eq!(asset.name, name);
+                }
+                _ => panic!("{current} on Windows is offered the installer"),
+            }
+        }
+    }
+
     /// The DEV build never checks, never offers a production file.
     #[cfg(feature = "dev")]
     #[test]

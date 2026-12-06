@@ -9,7 +9,7 @@ A free download manager for images, audio and video, built for speed: each file 
 | **Platform** | Windows · macOS (desktop) |
 | **Tech stack** | Rust (download engine) · Tauri (desktop shell) · TypeScript + React with shadcn/ui and Lucide icons (interface) |
 | **Chrome extension** | TypeScript, Manifest V3, in `shared/extension/` (loaded unpacked, not on the Chrome Web Store) |
-| **Status** | Latest release v0.2.0 (first release v0.1.2; v0.1.0 and v0.1.1 were tagged but never released): macOS and the Chrome extension; Windows as a beta, untested by hand. See [stages](specs/stages.md) and the [changelog](CHANGELOG.md) |
+| **Status** | Latest release v0.2.0 (first release v0.1.2; v0.1.0 and v0.1.1 were tagged but never released): macOS and the Chrome extension; Windows too. See [stages](specs/stages.md) and the [changelog](CHANGELOG.md) |
 
 ## Features
 
@@ -34,11 +34,9 @@ Downloads are on the [Releases page](https://github.com/kumasumit/ks-download-ma
 
 To remove it, drag the app to the Bin. It leaves Chrome's and Edge's small registration files behind, which do nothing without the app; delete them by hand if you like: `com.ks.downloadmanager.json` in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts` and `~/Library/Application Support/Microsoft Edge/NativeMessagingHosts`. Settings and the download list are in `~/Library/Application Support/com.ks.downloadmanager`.
 
-### Windows 10 and 11 (beta, untested by hand)
+### Windows 10 and 11
 
-The Windows installer is a **beta**: its automated tests pass on Windows in CI, but no person has tried it on a Windows PC yet. Please report what does not work.
-
-1. Download `…-windows-x64-setup-beta.exe`.
+1. Download `…-windows-x64-setup.exe` (earlier releases named it `…-setup-beta.exe`).
 2. The installer is not code-signed, so SmartScreen says "Windows protected your PC": choose **More info → Run anyway**.
 3. It installs for your user account only, without administrator rights, and registers the app with Chrome and Edge (each one if it has been opened at least once on this PC). WebView2, which Windows 10 and 11 normally have, is installed for you if it is missing.
 

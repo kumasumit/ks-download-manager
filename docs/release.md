@@ -30,7 +30,7 @@ rm cert.p12 cert.txt
 
 Whether a release is signed is decided by the secrets that exist **when the tag is pushed**. For v0.1.2, the first release: ad hoc unless the six secrets are set by then (none were).
 
-The Windows installer (beta, phase B; built by the `windows` job, switched on in the `version` job's outputs) is unsigned in its first release; the intended route afterwards is SignPath Foundation (draft policy: `docs/code-signing-policy.md`). Not set up yet.
+The Windows installer (no longer a Beta from 0.6.2; phase B; built by the `windows` job, switched on in the `version` job's outputs) is unsigned in its first release; the intended route afterwards is SignPath Foundation (draft policy: `docs/code-signing-policy.md`). Not set up yet.
 
 ## 2. The cycle: dev, main, tag
 
@@ -93,7 +93,7 @@ Every job runs as for a tag, except the check that the tag is on `main`, and it 
 Releases page → the release → download every file into an empty folder, then:
 
 ```bash
-ls                       # two .dmg, the -setup-beta.exe, the extension .zip, ffmpeg-<v>.tar.xz; nothing else
+ls                       # two .dmg, the -setup.exe (-setup-beta.exe before 0.6.2), the extension .zip, ffmpeg-<v>.tar.xz; nothing else
 for f in *; do gh attestation verify "$f" -R kumasumit/ks-download-manager \
   --signer-workflow kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml; done
 ```

@@ -43,16 +43,17 @@ test("the notes match how the files were signed", () => {
   assert.throws(() => notes(CL, "0.1.0", "all", "maybe"), /unknown macOS signing/);
   assert.throws(() => notes(CL, "0.1.0", "linux"), /unknown platform/);
   for (const n of [adhoc, signed]) {
-    assert.match(n, /windows-x64-setup-beta\.exe/);
+    assert.match(n, /windows-x64-setup\.exe/);
     assert.match(n, /extension-v0\.1\.0\.zip/);
     assert.doesNotMatch(n, /SHA256SUMS/);
     assert.match(n, /gh attestation verify <file> -R kumasumit\/ks-download-manager --signer-workflow kumasumit\/ks-utility\/\.github\/workflows\/tauri-app-release-publish\.yml/);
     assert.ok(n.includes(`built from ffmpeg ${FFMPEG.version}. Its exact source is attached as \`ffmpeg-${FFMPEG.version}.tar.xz\` (from ${FFMPEG.source}, SHA-256 \`${FFMPEG.sha256}\`)`));
   }
-  // Apple silicon only; Windows is labelled Beta (the suite's release cycle).
+  // Apple silicon only; Windows is no longer labelled Beta (owner, 2026-12-06).
   for (const n of [adhoc, signed]) {
     assert.doesNotMatch(n, /macos-x64/);
-    assert.match(n, /Windows 10 and 11: Beta/);
+    assert.match(n, /Windows 10 and 11\n/);
+    assert.doesNotMatch(n, /Beta/);
   }
   // The real changelog has the section for the first release.
   assert.ok(changelogSection(readFileSync(join(root, "..", "CHANGELOG.md"), "utf8"), "0.1.2").length > 0);
@@ -69,7 +70,7 @@ test("a platform release has its own changelog heading and only its own files", 
   assert.doesNotMatch(mac, /Windows|Chrome extension/);
   const win = notes(cl, "0.2.1", "windows");
   assert.match(win, /^- win\n/);
-  assert.match(win, /setup-beta\.exe/);
+  assert.match(win, /setup\.exe/);
   assert.match(win, /ffmpeg-/);
   assert.doesNotMatch(win, /macOS|\.dmg|Chrome extension/);
   const ext = notes(cl, "0.3.0", "chrome");
@@ -116,13 +117,13 @@ test("a DEV build's notes say so and name the DEV files", () => {
   const dev = notes(CL, "0.1.0", "all", "ad-hoc", { dev: true });
   assert.match(dev, /^\*\*DEV build 0\.1\.0\*\*/);
   assert.match(dev, /ks-download-manager-dev-v0\.1\.0-macos-arm64\.dmg/);
-  assert.match(dev, /ks-download-manager-dev-v0\.1\.0-windows-x64-setup-beta\.exe/);
+  assert.match(dev, /ks-download-manager-dev-v0\.1\.0-windows-x64-setup\.exe/);
   assert.match(dev, /ks-download-manager-dev-extension-v0\.1\.0\.zip/);
   assert.doesNotMatch(dev, /ks-download-manager-v0\.1\.0/);
   assert.doesNotMatch(notes(CL, "0.1.0", "all", "ad-hoc"), /DEV build|ks-download-manager-dev/);
   // The DEV files carry the DEV version with its commit, as ks-utility names them.
   const named = notes(CL, "0.1.0", "all", "ad-hoc", { dev: "0.1.0-dev+abc1234" });
   assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-macos-arm64\.dmg/);
-  assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-windows-x64-setup-beta\.exe/);
+  assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-windows-x64-setup\.exe/);
   assert.match(named, /ks-download-manager-dev-0\.1\.0-dev\+abc1234-extension\.zip/);
 });

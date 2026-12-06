@@ -4,7 +4,11 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
-## [0.6.2] - 2026-12-05
+## [0.6.2] - 2026-12-06
+
+### Changed
+
+- Windows is no longer a Beta: the release notes, the Windows installer's file name (`…-windows-x64-setup.exe`, without `-beta`) and the landing page say so. Earlier versions still find the new installer when they check for updates.
 
 ### Fixed
 
