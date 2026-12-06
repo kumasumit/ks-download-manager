@@ -22,10 +22,14 @@ $list = Join-Path $data 'downloads.json'
 function StopApp { Get-Process | Where-Object { $_.ProcessName -like 'KS Download Manager DEV*' -or $_.ProcessName -like 'ks-download-manager*' } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800 }
 function InstallSilently($file) { (Start-Process -FilePath $file -ArgumentList '/S' -Wait -PassThru).ExitCode }
 function FindExe {
+    # The DEV app installs to %LOCALAPPDATA%\KS Download Manager DEV\ks-download-manager.exe; a search is only the fallback.
+    $known = Get-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'KS Download Manager DEV\ks-download-manager.exe') -ErrorAction SilentlyContinue
+    if ($known) { return $known }
     @("$env:LOCALAPPDATA", "$env:ProgramFiles", "${env:ProgramFiles(x86)}") |
-        ForEach-Object { Get-ChildItem -Path $_ -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'KS Download Manager DEV*.exe' -and $_.Name -notlike '*uninstall*' } | Select-Object -First 1 } |
+        ForEach-Object { Get-ChildItem -Path $_ -Filter '*.exe' -Recurse -ErrorAction SilentlyContinue | Where-Object { ($_.Name -like 'KS Download Manager DEV*.exe' -or $_.Name -eq 'ks-download-manager.exe') -and $_.Name -notlike '*uninstall*' } | Select-Object -First 1 } |
         Select-Object -First 1
 }
+$started = Get-Date
 
 StopApp
 New-Item -ItemType Directory -Force $data | Out-Null
@@ -38,13 +42,13 @@ try {
     }
     # A list as an earlier build wrote it: 5 finished downloads (the format has been version 1 since before DM-016).
     $rows = 1..5 | ForEach-Object { '{"id":' + $_ + ',"kind":"file","url":"https://example.com/' + $_ + '.zip","name":"' + $_ + '.zip","path":"C:/Temp/aiDevTest/' + $_ + '.zip","category":"other","status":"finished","size":10,"received":10,"resumable":true,"error":null,"addedAt":1790000000000}' }
-    Set-Content -Path $list -Value ('{"version":1,"nextId":6,"downloads":[' + ($rows -join ',') + '],"queues":[]}') -Encoding UTF8
+    Set-Content -Path $list -Value ('{"version":1,"next_id":6,"downloads":[' + ($rows -join ',') + '],"queues":[]}') -Encoding UTF8
     Get-ChildItem $data -Filter 'downloads.json.bad*' -ErrorAction SilentlyContinue | Remove-Item -Force
 
     Check 'the new DEV setup installs silently over the installed build (exit 0)' { $c = InstallSilently $Setup; if ($c -eq 0) { $true } else { "exit $c" } }
     Check 'the download list is still there after the update, untouched' { $t = Get-Content $list -Raw; if (($t | ConvertFrom-Json).downloads.Count -eq 5) { $true } else { 'list changed by the install' } }
     $exe = FindExe
-    Check 'find the installed app' { if ($exe) { $true } else { 'no KS Download Manager DEV.exe found' } }
+    Check 'find the installed app' { if ($exe) { $true } else { 'no ks-download-manager.exe found under %LOCALAPPDATA%\KS Download Manager DEV' } }
     if ($exe) {
         Start-Process -FilePath $exe.FullName | Out-Null
         Start-Sleep -Seconds 12
@@ -55,7 +59,7 @@ try {
             $n = (Get-Content $list -Raw | ConvertFrom-Json).downloads.Count
             if ($bad -eq 0 -and $n -eq 5) { $true } else { "bad files: $bad, downloads: $n" }
         }
-        Check 'a copy of the list was kept (downloads.json.bak-<time>)' { if (@(Get-ChildItem $data -Filter 'downloads.json.bak-*').Count -ge 1) { $true } else { 'no .bak file' } }
+        Check 'a copy of the list was kept (downloads.json.bak-<time>)' { if (@(Get-ChildItem $data -Filter 'downloads.json.bak-*' | Where-Object { $_.LastWriteTime -ge $started }).Count -ge 1) { $true } else { 'no .bak file written since this script started' } }
     }
     Skip 'DM-017 / DM-019 Add dialog cases, DM-020 layout' 'real-Chrome tests: npm --prefix shared run test:dialog'
 }
