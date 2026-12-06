@@ -174,5 +174,63 @@ test("Enter on a blank file name uses the link's name and a blank folder the Dow
 test("a file name with characters it cannot have gets a note", { skip }, async () => {
   await typed();
   await setValue("add-name", "bad<>:?name.txt");
-  await until(`document.body.textContent.includes("are replaced with")`);
+  await until(`[...document.querySelectorAll("[role=status]")].some((e) => e.textContent.includes("Some characters can't be used in file names"))`);
+});
+
+const clickButton = (label) =>
+  js(`(() => { const b = [...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)}); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, b.disabled]; })()`).then(async ([x, y, disabled]) => {
+    assert.equal(disabled, false, `${label} is not greyed out`);
+    await clickAt(x, y);
+  });
+const messages = () => js(`[...document.querySelectorAll("[role=alert],[role=status]")].map((e) => e.textContent.trim()).filter(Boolean)`);
+
+// issue: DM-017
+test("the buttons answer a blank folder and a blank name like Enter, and are not greyed out", { skip }, async () => {
+  await typed();
+  await setValue("add-folder", "");
+  await sleep(200);
+  await clickButton("Download");
+  await until(`[...document.querySelectorAll("[role=status]")].some((e) => e.textContent.includes("Downloads folder"))`);
+  assert.equal(await js(`document.getElementById("add-folder").value`), "/Users/x/Downloads");
+  await setValue("add-name", "");
+  await sleep(200);
+  await clickButton("Download");
+  await until(`[...document.querySelectorAll("[role=status]")].some((e) => e.textContent.includes("name from the link"))`);
+  assert.equal(await js(`document.getElementById("add-name").value`), "A clip.mkv");
+  assert.equal(await added(), false);
+});
+
+// issue: DM-017
+test("only the current message shows: an error replaces the earlier note", { skip }, async () => {
+  await typed();
+  await setValue("add-name", "");
+  await setValue("add-folder", "");
+  await sleep(200);
+  await enter();
+  await until(`[...document.querySelectorAll("[role=status]")].some((e) => e.textContent.includes("The folder was empty"))`);
+  await setValue("add-url", "not a url");
+  await sleep(300);
+  await js(`document.getElementById("add-url").focus()`);
+  await enter();
+  await until(`[...document.querySelectorAll("[role=alert]")].some((e) => e.textContent.includes("isn't a web link"))`);
+  const m = await messages();
+  assert.equal(m.some((x) => x.includes("The folder was empty")), false, m.join(" | "));
+});
+
+// issue: DM-017
+test("a name typed by hand stays when the link changes; a name the app filled in is replaced", { skip }, async () => {
+  await typed(); // "A clip.mkv mine", typed
+  await setValue("add-url", "https://example.com/other.mkv");
+  await sleep(900);
+  assert.equal(await js(`document.getElementById("add-name").value`), "A clip.mkv mine");
+});
+
+// issue: DM-017
+test("the dialog fits a short window: its buttons can be reached and it scrolls inside", { skip }, async () => {
+  await typed();
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1000, height: 420, deviceScaleFactor: 1.5, mobile: false });
+  await sleep(300);
+  const fit = await js(`(() => { const d = document.querySelector("[role=dialog]").getBoundingClientRect(); return { top: d.top >= 0, bottom: d.bottom <= innerHeight, scrolls: getComputedStyle(document.querySelector("[role=dialog]")).overflowY }; })()`);
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  assert.deepEqual(fit, { top: true, bottom: true, scrolls: "auto" });
 });

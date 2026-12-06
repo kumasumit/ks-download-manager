@@ -49,6 +49,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   const [probe, setProbe] = useState<ProbeView | null>(null);
   const [probing, setProbing] = useState(false);
   const [name, setName] = useState("");
+  /** The user typed the name: a new link does not replace it (only a name the app filled in is replaced). */
+  const [nameTyped, setNameTyped] = useState(false);
   const [folder, setFolder] = useState("");
   /** The user typed or chose a folder: the category's folder no longer replaces it. */
   const [folderChosen, setFolderChosen] = useState(false);
@@ -62,6 +64,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   /** A single video's chosen height; BEST for the best available. */
   const [quality, setQuality] = useState(BEST);
   const probeFor = useRef("");
+  const nameTypedNow = useRef(false);
+  nameTypedNow.current = nameTyped;
   const urlInput = useRef<HTMLInputElement>(null);
 
   // Fresh dialog each time. The folder starts as the system Downloads folder and becomes
@@ -71,6 +75,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
     setUrl(initialUrl ?? "");
     setProbe(null);
     setName("");
+    setNameTyped(false);
     setNotes([]);
     setError(null);
     setBusy(false);
@@ -103,7 +108,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
         setFolderChosen(true);
       }
     } catch (e) {
-      setError(message(e));
+      showError(message(e));
     }
   };
 
@@ -111,8 +116,12 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   useEffect(() => {
     const u = url.trim();
     setProbe(null);
-    // The previous link's name must not stay in the field (DM-017).
-    setName("");
+    // The previous link's name must not stay in the field (DM-017), but a name typed by hand does.
+    // An emptied link clears the name too; there is nothing for it to belong to.
+    if (!nameTyped || u === "") {
+      setName("");
+      setNameTyped(false);
+    }
     setNotes([]);
     setError(null);
     if (!looksLikeUrl(u)) {
@@ -128,24 +137,31 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
         (p) => {
           if (probeFor.current !== u) return;
           setProbe(p);
-          setName(p.name);
+          if (!nameTypedNow.current) setName(p.name);
           setQuality(startingQuality(initialHeight, distinct(p.qualities)));
           setTicked(p.playlist ? allAvailable(p.playlist.entries) : new Set());
           setProbing(false);
         },
         (e) => {
           if (probeFor.current !== u) return;
-          setError(message(e));
+          showError(message(e));
           setProbing(false);
         },
       );
     }, wait);
     return () => clearTimeout(timer);
-  }, [url, initialUrl, initialHeight]);
+      }, [url, initialUrl, initialHeight]);
+
+  /** One message at a time: an error replaces the notes, and notes replace the error (DM-017). */
+  const showError = (text: string) => {
+    setNotes([]);
+    setError(text);
+  };
 
   const add = async (start: boolean) => {
     setBusy(true);
     setError(null);
+    setNotes([]);
     try {
       if (probe?.playlist) {
         const picks = probe.playlist.entries.filter((e) => ticked.has(e.index)).map((e) => ({ index: e.index, url: e.url }));
@@ -156,30 +172,35 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
       }
       onOpenChange(false);
     } catch (e) {
-      setError(message(e));
+      showError(message(e));
     } finally {
       setBusy(false);
     }
   };
 
-  /** Enter: adds when everything is filled in; otherwise says what is missing, or fills the default in and says so (DM-017). */
-  const submit = async () => {
+  /**
+   * Enter and both buttons: adds when everything is filled in; otherwise says what is missing, or fills the
+   * default in and says so. The buttons are never greyed out for a blank field: they answer like Enter (DM-017).
+   */
+  const attempt = async (start: boolean) => {
     if (busy) return;
+    setNotes([]);
+    setError(null);
     const problem = linkProblem(url);
     if (problem) {
-      setError(t(problem));
+      showError(t(problem));
       return;
     }
     if (probing) {
-      setError(t("add.checking"));
+      showError(t("add.checking"));
       return;
     }
     if (!probe) return; // the look-up failed: its message is already shown
     if (probe.playlist && ticked.size === 0) {
-      setError(t("add.tickOne"));
+      showError(t("add.tickOne"));
       return;
     }
-    if (!ready) {
+    if (!probe.playlist && (name.trim() === "" || folder.trim() === "")) {
       const fallback = await api.defaultFolder().catch(() => "");
       const r = resolveBlanks(name, folder, { linkName: probe.name, defaultFolder: fallback });
       if (r.notes.length === 0) return;
@@ -188,12 +209,17 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
       setNotes(r.notes.map((k) => t(k)));
       return;
     }
-    void add(true);
+    if (probe.playlist && folder.trim() === "") {
+      const fallback = await api.defaultFolder().catch(() => "");
+      if (fallback.trim() === "") return;
+      setFolder(fallback);
+      setNotes([t("add.folderDefault")]);
+      return;
+    }
+    void add(start);
   };
 
   const playlist = probe?.playlist ?? null;
-  const ready =
-    probe !== null && (playlist ? ticked.size > 0 : name.trim() !== "") && folder.trim() !== "" && !busy;
   const video = probe?.kind === "video" && !playlist;
   /** The chosen quality's estimated size. */
   const size = !probe ? null : quality === BEST ? probe.size : (probe.qualities.find((q) => q.height === quality)?.size ?? null);
@@ -201,7 +227,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={playlist ? "sm:max-w-2xl" : "sm:max-w-lg"}
+        // Fits the window at every size and scale: taller than the window, it scrolls inside (DM-017).
+        className={`max-h-[calc(100dvh-2rem)] overflow-y-auto ${playlist ? "sm:max-w-2xl" : "sm:max-w-lg"}`}
         // A click or a focus move outside never closes it: what was filled in or typed
         // would be lost. Only Close, Esc and the download buttons do.
         onInteractOutside={(e) => e.preventDefault()}
@@ -212,17 +239,9 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
         </DialogHeader>
         <form
           className="grid gap-4"
-          // Enter in a field submits the form only while the submit button is enabled; with it disabled the browser does
-          // nothing and says nothing, which was DM-017. So Enter is handled here when the dialog is not ready yet.
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !ready && e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
-              e.preventDefault();
-              void submit();
-            }
-          }}
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            void attempt(true);
           }}
         >
           <div className="grid gap-2">
@@ -299,8 +318,16 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
           ) : (
             <div className="grid gap-2">
               <Label htmlFor="add-name">{t("add.fileName")}</Label>
-              <Input id="add-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!probe} spellCheck={false} />
-              {hasReplacedChars(name) && <p className="text-xs text-muted-foreground">{t("add.namesReplaced")}</p>}
+              <Input id="add-name" value={name} onChange={(e) => {
+                  setName(e.target.value);
+                  setNameTyped(e.target.value !== "");
+                }}
+                disabled={!probe} spellCheck={false} />
+              {hasReplacedChars(name) && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t("add.namesReplaced")}
+                </p>
+              )}
             </div>
           )}
           <div className="grid gap-2">
@@ -338,19 +365,19 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
 
           <DialogFooter>
             {playlist ? (
-              <Button type="submit" disabled={!ready}>
+              <Button type="submit" disabled={busy}>
                 {t("playlist.download", { count: ticked.size })}
               </Button>
             ) : video ? (
-              <Button type="submit" disabled={!ready}>
+              <Button type="submit" disabled={busy}>
                 {t("add.download")}
               </Button>
             ) : (
               <>
-                <Button type="button" variant="outline" disabled={!ready} onClick={() => void add(false)}>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void attempt(false)}>
                   {t("add.later")}
                 </Button>
-                <Button type="submit" disabled={!ready}>
+                <Button type="submit" disabled={busy}>
                   {t("add.now")}
                 </Button>
               </>

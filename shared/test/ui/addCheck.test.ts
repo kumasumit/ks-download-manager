@@ -40,10 +40,25 @@ test("every message exists in English and Hindi, and the dialog shows them and c
     assert.ok(en[k] && hi[k], `${k} in both languages`);
     assert.notEqual(en[k], hi[k], `${k} is translated`);
   }
-  assert.match(dialog, /setError\(t\(problem\)\)/);
+  assert.match(dialog, /showError\(t\(problem\)\)/);
   assert.match(dialog, /setNotes\(r\.notes\.map/);
-  assert.match(dialog, /ticked\.size === 0\) \{\s+setError\(t\("add\.tickOne"\)\)/);
+  assert.match(dialog, /ticked\.size === 0\) \{\s+showError\(t\("add\.tickOne"\)\)/);
   assert.match(dialog, /hasReplacedChars\(name\)/);
   // The link effect empties the name, so the previous link's name does not stay.
-  assert.match(dialog, /The previous link's name must not stay in the field \(DM-017\)\.\s+setName\(""\)/);
+  assert.match(dialog, /The previous link's name must not stay in the field \(DM-017\), but a name typed by hand does\./);
+});
+
+// issue: DM-017
+test("the buttons are never greyed out for a blank field: they answer like Enter, and one message shows at a time", () => {
+  // No button is disabled by what is filled in (only by a download in progress), and both buttons go through attempt().
+  assert.doesNotMatch(dialog, /disabled=\{!ready\}/);
+  assert.match(dialog, /variant="outline" disabled=\{busy\} onClick=\{\(\) => void attempt\(false\)\}/);
+  assert.match(dialog, /onSubmit=\{\(e\) => \{\s+e\.preventDefault\(\);\s+void attempt\(true\)/);
+  // An error clears the notes and every new attempt clears both, so old lines never stack.
+  assert.match(dialog, /const showError = \(text: string\) => \{\s+setNotes\(\[\]\);\s+setError\(text\)/);
+  assert.match(dialog, /const attempt = async[^]*?setNotes\(\[\]\);\s+setError\(null\)/);
+  // The dialog scrolls inside the window at any size.
+  assert.match(dialog, /max-h-\[calc\(100dvh-2rem\)\] overflow-y-auto/);
+  // A name typed by hand is kept when the link changes, and a later look-up does not replace it.
+  assert.match(dialog, /if \(!nameTypedNow\.current\) setName\(p\.name\)/);
 });

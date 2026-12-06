@@ -534,7 +534,7 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `add.notALink` | This isn't a web link. A link starts with http:// or https://. | यह वेब लिंक नहीं है। लिंक http:// या https:// से शुरू होता है। |
 | `add.nameFromLink` | The file name was empty, so the name from the link is used. | फ़ाइल का नाम खाली था, इसलिए लिंक वाला नाम इस्तेमाल हुआ। |
 | `add.folderDefault` | The folder was empty, so the Downloads folder is used. | फ़ोल्डर खाली था, इसलिए Downloads फ़ोल्डर इस्तेमाल हुआ। |
-| `add.namesReplaced` | Characters a file name can't have (< > : " / \ \| ? *) are replaced with “_” when it is saved. | फ़ाइल के नाम में जो अक्षर नहीं हो सकते (< > : " / \ \| ? *) सेव करते समय “_” से बदल दिए जाते हैं। |
+| `add.namesReplaced` | Some characters can't be used in file names, so they are replaced with “_” when it is saved. | फ़ाइल के नाम में कुछ अक्षर इस्तेमाल नहीं हो सकते, इसलिए सेव करते समय उन्हें “_” से बदल दिया जाता है। |
 | `add.tickOne` | Tick at least one item to download. | डाउनलोड करने के लिए कम से कम एक आइटम चुनें। |
 
 ## Chrome extension (`extension/_locales`)
