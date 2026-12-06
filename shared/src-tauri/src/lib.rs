@@ -312,16 +312,16 @@ fn video_tools(app: &tauri::App, data: &std::path::Path) -> Option<video::Tools>
 }
 
 /// The menu bar, with labels in the user's language (by item id; desktop/mac's
-/// `MENU_ITEMS`). macOS only: Windows apps of this kind have no menu bar, so it does nothing
-/// there. Called at start-up and whenever the language changes.
+/// `MENU_ITEMS`). macOS has the full menu bar; Windows a small Help menu (Settings, Check for
+/// updates, Help). Called at start-up and whenever the language changes.
 #[tauri::command]
 fn set_app_menu(app: AppHandle, labels: std::collections::HashMap<String, String>) -> Result<(), msg::Msg> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     {
         let menu = os::app_menu(&app, &labels).map_err(|e| msg!("error.menu", detail = e))?;
         app.set_menu(menu).map_err(|e| msg!("error.menu", detail = e))?;
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = (app, labels);
     Ok(())
 }

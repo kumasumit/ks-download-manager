@@ -5,6 +5,9 @@
 //! passed as arguments or environment variables, never through `cmd.exe`.
 #![cfg(windows)]
 
+mod menu;
+pub use menu::{ITEMS as MENU_ITEMS, app_menu};
+
 use std::ffi::OsStr;
 use std::io;
 use std::os::windows::process::CommandExt;
