@@ -1004,7 +1004,7 @@ impl Manager {
         let pending_headers = take_kept(&self.pending_headers, url);
         let record = {
             let mut inner = self.lock();
-            let taken = |p: &Path| inner.records.iter().any(|r| r.path == p);
+            let taken = |p: &Path| held_by_list(&inner.records, None, p);
             let path = reserve_owned(&folder, &name, &taken, inner.next_id, url).map_err(|e| msg!("error.createFile", detail = e))?;
             let name = path.file_name().map_or(name.clone(), |n| n.to_string_lossy().into_owned());
             let record = Record {
@@ -1485,7 +1485,7 @@ impl Manager {
         let planned = r.path.file_name().map_or_else(|| "video".into(), |n| n.to_string_lossy().into_owned());
         let ext = file.extension().map_or_else(|| "mp4".into(), |e| e.to_string_lossy().into_owned());
         let name = sanitize_file_name(&format!("{}.{ext}", without_media_extension(&planned)));
-        let taken = |p: &Path| inner.records.iter().any(|o| o.id != id && o.path == p);
+        let taken = |p: &Path| held_by_list(&inner.records, Some(id), p);
         let target = files::reserve(&folder, &name, &taken)
             .map_err(|e| RunError::Failed(msg!("error.finalFile", detail = e)))?;
         std::fs::rename(file, &target).map_err(|e| {
@@ -1530,7 +1530,7 @@ impl Manager {
         } else {
             let folder = path.parent().ok_or_else(|| RunError::Failed(msg!("error.noFolder")))?;
             let name = path.file_name().map_or_else(|| "download".into(), |n| n.to_string_lossy().into_owned());
-            let taken = |p: &Path| inner.records.iter().any(|r| r.id != id && r.path == p);
+            let taken = |p: &Path| held_by_list(&inner.records, Some(id), p);
             files::reserve(folder, &name, &taken)
                 .map_err(|e| RunError::Failed(msg!("error.finalFile", detail = e)))?
         };
@@ -1566,7 +1566,7 @@ impl Manager {
         let folder = record.path.parent().ok_or_else(|| msg!("error.noFolder"))?;
         let folder = files::check_folder(&folder.to_string_lossy())?;
         let mut inner = self.lock();
-        let taken = |p: &Path| inner.records.iter().any(|r| r.id != record.id && r.path == p);
+        let taken = |p: &Path| held_by_list(&inner.records, Some(record.id), p);
         let name = record.path.file_name().map_or_else(|| "download".into(), |n| n.to_string_lossy().into_owned());
         let path = reserve_owned(&folder, &name, &taken, record.id, &record.url).map_err(|e| msg!("error.createFile", detail = e))?;
         if let Some(r) = inner.records.iter_mut().find(|r| r.id == record.id) {
@@ -2125,6 +2125,14 @@ fn without_media_extension(name: &str) -> &str {
     }
 }
 
+/// A name another download of the list holds: a download still in the list that is not
+/// finished (its reservation, partial file or queue place). A finished download's file is
+/// judged by the disk alone (DM-016): when the user deleted it, its entry must not keep
+/// the name from the next download.
+fn held_by_list(records: &[Record], except: Option<u64>, p: &Path) -> bool {
+    records.iter().any(|r| Some(r.id) != except && r.status != Status::Finished && r.path == p)
+}
+
 /// Reserves a free name (see [`files::reserve`]) and names download `id` of `url` as the
 /// owner of the empty reservation file in `<name>.ksowner`, so an orphaned reservation can
 /// be found by the leftover-files cleanup. Without the marker, the reservation is undone.
@@ -2676,6 +2684,21 @@ mod tests {
         assert!(m.delete(1, false).await.is_err(), "already gone");
         assert_eq!(log.0.lock().unwrap().iter().filter(|l| l.starts_with("removed")).count(), 5);
         assert!(store::load(&store::path(&dir.join("data"))).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // issue: DM-016
+    #[test]
+    fn a_finished_entry_whose_file_was_deleted_does_not_keep_its_name() {
+        let dir = temp_dir();
+        let gone = record(1, &dir, "setup.exe", Status::Finished);
+        let running = record(2, &dir, "busy.zip", Status::Downloading);
+        let list = [gone.clone(), running.clone()];
+        // The finished file is not on disk: the name is free again, so no "(1)".
+        assert!(!held_by_list(&list, None, &gone.path));
+        assert_eq!(files::reserve(&dir, "setup.exe", &|p: &Path| held_by_list(&list, None, p)).unwrap(), dir.join("setup.exe"));
+        // A download still going keeps its name.
+        assert!(held_by_list(&list, None, &running.path));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

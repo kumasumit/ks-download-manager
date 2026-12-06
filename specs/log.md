@@ -1,5 +1,6 @@
 # 2026-12-06
 
+* **Update**: [Issues](issues.md): DM-016: a finished entry whose file was deleted no longer keeps its name from the next download.
 * **Update**: [Issues](issues.md): DM-012 to DM-015 from the Windows laptop's round (menu scrolls to App updates, visible DEV answer, full DEV version, label check); DM-010 closed (the finishing step takes 13–17 ms).
 * **Update**: [Issues](issues.md): DM-011: Windows gets a Help menu with Settings, Check for updates and Help (macOS had its menu already); every desktop platform now has the update check in Settings and the app menu.
 * **Update**: `README.md` (English) and `README.hi.md` (Hindi) are now user guides with the nine sections of the suite's `specs/user-docs.md`; the developer part is below the guide. [Release](../docs/release.md) has the step "update README.md and README.hi.md".
