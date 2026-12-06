@@ -122,7 +122,8 @@ pub struct Updater {
 
 impl Updater {
     pub fn new(current: String, data_dir: &Path) -> Self {
-        remove_installed_updates(&data_dir.join("app-update"), &current);
+        // ks-utility's clean-up (KU-037): a downloaded installer goes once its version runs.
+        app_update::remove_installed_downloads(&data_dir.join("app-update"), &current);
         Self { current, dir: data_dir.to_path_buf(), found: Mutex::new(None), extension_latest: Mutex::new(None), busy: AtomicBool::new(false) }
     }
 
@@ -247,28 +248,6 @@ impl Updater {
     }
 }
 
-/// The version in a downloaded file's name ("ks-download-manager-v0.6.1-macos-arm64.dmg" is 0.6.1).
-fn version_in_name(name: &str) -> Option<(u64, u64, u64)> {
-    let rest = &name[name.find("-v")? + 2..];
-    let mut parts = rest.splitn(3, '.');
-    let number = |s: &str| s.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok();
-    Some((number(parts.next()?)?, number(parts.next()?)?, number(parts.next()?)?))
-}
-
-/// Deletes a downloaded update (121 MB for the Mac image) once the app running is that version
-/// or newer, so it does not stay after a successful install. Run at every start, before any
-/// download. A file for a newer version than the one running stays (a handed-over installer
-/// the user has not run yet), and so does anything whose version cannot be read.
-fn remove_installed_updates(dir: &Path, current: &str) {
-    let Some(running) = version_in_name(&format!("-v{current}")) else { return };
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        if version_in_name(&entry.file_name().to_string_lossy()).is_some_and(|v| v <= running) {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
-}
-
 fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -300,6 +279,8 @@ mod tests {
         let handed = |how, why| opened_from(Ok(Installation::Handed { how, why }));
         assert_eq!(handed(app_update::install::Opened::Mac, Why::NotSigned), Ok(Opened::MacCloses));
         assert_eq!(handed(app_update::install::Opened::Mac, Why::Translocated), Ok(Opened::MacCloses));
+        // The quarantine mark could not be taken off the staged app (KU-038): the disk image is opened, as for the other reasons.
+        assert_eq!(handed(app_update::install::Opened::Mac, Why::QuarantineRemains), Ok(Opened::MacCloses));
         assert_eq!(handed(app_update::install::Opened::Windows, Why::NotMac), Ok(Opened::Windows));
         for r in [Refusal::Signature, Refusal::Checksum, Refusal::WrongApp, Refusal::NotNewer] {
             assert_eq!(opened_from(Err(InstallError::Refused(r))), Ok(Opened::Refused), "{r:?} is shown as refused, never installed");
