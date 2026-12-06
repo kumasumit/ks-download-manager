@@ -17,6 +17,11 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 - The downloaded update installer is removed after an in-place update.
 - A small download no longer waits 15 s on some networks: when the first address of a server does not answer, the one that does is used at once.
 - DEV builds write a log file (`logs/ksdm.log` in the app data folder) with the timings of each download.
+- A finished entry whose file you deleted no longer keeps its name from the next download (DM-016).
+- The Add dialog now answers Enter and both buttons when the link is blank or not a web link, when the name or folder is blank (it fills in the link's name and the Downloads folder and says so) and when no playlist item is ticked; it shows one message at a time, keeps a name you typed, announces characters a file name cannot have, fits and scrolls in a small window, and Enter works from a playlist tick box (DM-017, DM-019).
+- A link whose server cannot be found, refuses the connection or does not answer gets a plain message in English and Hindi instead of raw error text (DM-019).
+- The window cannot be made smaller than 820 x 480, and the list and toolbar need no sideways scroll down to that size: narrow windows drop the Added, Time left and Quality columns (DM-019, DM-020).
+- The download list is written atomically, and a list that cannot be read is kept as `downloads.json.bad-<time>`; the last good lists are kept as `downloads.json.bak-<time>` (DM-018).
 
 ## [0.6.1] - 2026-12-05
 
