@@ -21,7 +21,8 @@ const STAND_IN = `
   const settings = { maxActive: 3, totalConnections: 64, perDownload: 8, speedLimit: null, folders: {}, preferMp4: false, language: "en", noticeSeen: true, clipboardPrefill: false, updateCheck: false, keepAwake: false, notify: false };
   window.__calls = [];
   let request = { url: "https://www.youtube.com/watch?v=x", height: 720 };
-  const answers = { list_downloads: [], list_queues: [], get_settings: settings, default_folder: "/Users/x/Downloads", category_folder: null, app_version: "0.5.0", update_status: null, active_downloads: { running: 0, notResumable: 0 },
+  const rows = location.search === "?list" ? [1, 2].map((i) => ({ id: i, kind: "file", url: "https://example.com/a-fairly-long-file-name-number-" + i + ".zip", name: "a-fairly-long-file-name-number-" + i + ".zip", path: "/x/a" + i, category: "other", status: i === 1 ? "downloading" : "finished", size: 5000000, received: 2000000, resumable: true, error: null, errorCode: null, addedAt: 1790000000000, speed: 1000, queue: null, stalled: false, merging: false })) : [];
+  const answers = { list_downloads: rows, list_queues: [], get_settings: settings, default_folder: "/Users/x/Downloads", category_folder: null, app_version: "0.5.0", update_status: null, active_downloads: { running: 0, notResumable: 0 },
     probe_url: { kind: "video", name: "A clip.mkv", size: 900, resumable: true, category: "video", bestHeight: 1080, qualities: [{ height: 1080, width: 1920, size: 900 }, { height: 720, width: 1280, size: 500 }] } };
   if (location.search === "?playlist") answers.probe_url = { kind: "video", name: "", size: null, resumable: true, category: "video", bestHeight: null, qualities: [], playlist: { title: "Two", entries: [1, 2].map((i) => ({ index: i, url: "https://www.youtube.com/watch?v=" + i, title: "Item " + i, duration: 60, unavailable: false, hasThumbnail: false })) } };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
@@ -245,4 +246,19 @@ test("Enter presses Download while a playlist tick box has the focus", { skip },
   await sleep(200);
   await enter();
   await until(`window.__calls.some((c) => c[0] === "add_playlist")`);
+});
+
+// issue: DM-020
+test("the main window needs no sideways scroll at the smallest size, with a download list", { skip }, async () => {
+  await cdp("Page.navigate", { url: url + "?list" });
+  await sleep(800);
+  for (const [width, height] of [[820, 480], [900, 600], [1000, 760], [1280, 800]]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    const wide = await js(`(() => { const out = []; for (const el of [document.documentElement, document.body, ...document.querySelectorAll("header, main, table, [role=grid], div")]) { if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "hidden") out.push(el.tagName + ":" + (el.getAttribute("role") ?? el.className.toString().slice(0, 30)) + " " + el.scrollWidth + ">" + el.clientWidth); } return out; })()`);
+    const bar = await js(`(() => { const h = document.querySelector("header[role=toolbar]"); const r = h.getBoundingClientRect(); return [...h.querySelectorAll("button, input")].every((b) => { const x = b.getBoundingClientRect(); return x.right <= innerWidth + 1 && x.left >= -1; }) && r.height < 130; })()`);
+    assert.deepEqual(wide, [], `${width}x${height}: something scrolls sideways`);
+    assert.equal(bar, true, `${width}x${height}: the toolbar fits`);
+  }
+  await cdp("Emulation.clearDeviceMetricsOverride");
 });

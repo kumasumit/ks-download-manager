@@ -78,11 +78,11 @@ export function Toolbar(p: Props) {
   };
 
   return (
-    <header role="toolbar" aria-label={t("toolbar.label")} className="flex items-center gap-1 border-b bg-background px-2 py-1.5">
+    <header role="toolbar" aria-label={t("toolbar.label")} className="flex flex-wrap items-center gap-1 border-b bg-background px-2 py-1.5">
       {primary.map(render)}
       <Separator orientation="vertical" className="mx-1 !h-10" />
       {secondary.map(render)}
-      <div className="ml-auto flex items-center gap-2 rounded-md border bg-muted/40 px-2 focus-within:ring-2 focus-within:ring-ring">
+      <div className="ml-auto flex min-w-0 shrink items-center gap-2 rounded-md border bg-muted/40 px-2 focus-within:ring-2 focus-within:ring-ring">
         <Search className="size-4 text-muted-foreground" strokeWidth={1.75} aria-hidden />
         <input
           ref={p.searchRef}
@@ -91,7 +91,7 @@ export function Toolbar(p: Props) {
           onChange={(e) => p.onQuery(e.target.value)}
           placeholder={t("toolbar.search")}
           aria-label={t("toolbar.search")}
-          className="h-8 w-52 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="h-8 w-52 min-w-0 shrink bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
       </div>
     </header>

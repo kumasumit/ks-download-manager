@@ -23,14 +23,21 @@ import { pictureLines, qualityLabel } from "./quality";
 type SortKey = "name" | "size" | "quality" | "status" | "speed" | "timeLeft" | "addedAt";
 
 // Functions, not constants: the labels are looked up in the current language.
+// In a narrower window the least needed columns go, so the list never needs a sideways scroll (DM-020): at the
+// smallest window (820 px wide, the sidebar 208 of it) Name, Size, Status and Speed stay. Widths: fixed columns
+// 96 + 80 + 192 + 112 + 96 + 176 = 752 px, and the name keeps at least about 200 px.
+export const HIDE_ADDED = "max-[1159px]:hidden";
+export const HIDE_TIME_LEFT = "max-[983px]:hidden";
+export const HIDE_QUALITY = "max-[887px]:hidden";
+
 const columns = (): { key: SortKey; label: string; className: string }[] => [
   { key: "name", label: t("list.name"), className: "w-auto" },
   { key: "size", label: t("list.size"), className: "w-24 text-right" },
-  { key: "quality", label: t("list.quality"), className: "w-20" },
+  { key: "quality", label: t("list.quality"), className: `w-20 ${HIDE_QUALITY}` },
   { key: "status", label: t("list.status"), className: "w-48" },
   { key: "speed", label: t("list.speed"), className: "w-28 text-right" },
-  { key: "timeLeft", label: t("list.timeLeft"), className: "w-24 text-right" },
-  { key: "addedAt", label: t("list.added"), className: "w-44" },
+  { key: "timeLeft", label: t("list.timeLeft"), className: `w-24 text-right ${HIDE_TIME_LEFT}` },
+  { key: "addedAt", label: t("list.added"), className: `w-44 ${HIDE_ADDED}` },
 ];
 
 export function statusLabel(s: Status): string {
@@ -109,7 +116,7 @@ function PlaylistHeading(props: { id: number; title: string; rows: Download[]; o
         </span>
       </td>
       <td className="px-3 text-right text-xs tabular-nums text-muted-foreground">{t("playlist.count", { count: rows.length })}</td>
-      <td className="px-3" />
+      <td className={cn("px-3", HIDE_QUALITY)} />
       <td className="px-3">
         <div className="flex items-center gap-2">
           <Progress value={pct} className="h-1.5 flex-1" aria-label={t("playlist.done", { done, total: rows.length })} />
@@ -119,8 +126,8 @@ function PlaylistHeading(props: { id: number; title: string; rows: Download[]; o
         </div>
       </td>
       <td className="px-3 text-right tabular-nums">{formatSpeed(speed)}</td>
-      <td className="px-3" />
-      <td className="px-3" />
+      <td className={cn("px-3", HIDE_TIME_LEFT)} />
+      <td className={cn("px-3", HIDE_ADDED)} />
     </tr>
   );
 }
@@ -266,8 +273,8 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
         aria-rowcount={items.length + 1}
         tabIndex={0}
         onKeyDown={onKey}
-        // The name keeps room in a narrow window: the list then scrolls sideways.
-        className="w-full min-w-[60rem] table-fixed border-collapse text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        // The name keeps room in a narrow window by dropping the least needed columns, never by scrolling sideways (DM-020).
+        className="w-full table-fixed border-collapse text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <thead className="sticky top-0 z-10 bg-background">
           <tr className="border-b">
@@ -342,7 +349,7 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
                   </span>
                 </td>
                 <td className="px-3 text-right tabular-nums">{formatBytes(d.size)}</td>
-                <td className="truncate px-3">{media ? qualityLabel(media) : <span className="text-muted-foreground">{t("list.noQuality")}</span>}</td>
+                <td className={cn("truncate px-3", HIDE_QUALITY)}>{media ? qualityLabel(media) : <span className="text-muted-foreground">{t("list.noQuality")}</span>}</td>
                 <td className="px-3">
                   {d.status === "downloading" && d.stalled ? (
                     <span role="status" className="text-xs text-amber-700 dark:text-amber-300">
@@ -375,8 +382,8 @@ export function DownloadList({ downloads, selectedId, onSelect, actions, queues,
                   )}
                 </td>
                 <td className="px-3 text-right tabular-nums">{formatSpeed(d.speed)}</td>
-                <td className="px-3 text-right tabular-nums">{formatTimeLeft(timeLeft(d))}</td>
-                <td className="truncate px-3 text-muted-foreground">{formatDate(d.addedAt)}</td>
+                <td className={cn("px-3 text-right tabular-nums", HIDE_TIME_LEFT)}>{formatTimeLeft(timeLeft(d))}</td>
+                <td className={cn("truncate px-3 text-muted-foreground", HIDE_ADDED)}>{formatDate(d.addedAt)}</td>
               </tr>
             );
           })}
