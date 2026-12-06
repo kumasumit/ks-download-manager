@@ -52,7 +52,7 @@ concurrency:
 
 jobs:
   check:
-    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@main
+    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-check.yml@dev
     permissions:
       contents: read
       actions: read # ks-utility's check looks up CI runs of the commit (DEV builds)
@@ -180,7 +180,7 @@ jobs:
       # Cargo registry and target folder in a DEV build only (a release compiles from the pinned
       # sources): ks-utility's shared action.
       - name: Cargo caches (DEV)
-        uses: kumasumit/ks-utility/.github/actions/tauri-dev-cache@main
+        uses: kumasumit/ks-utility/.github/actions/tauri-dev-cache@dev
         with:
           variant: ${{ needs.check.outputs.variant }}
           workspaces: shared/src-tauri -> target
@@ -403,7 +403,7 @@ jobs:
           echo "CARGO_PROFILE_RELEASE_LTO=off" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
       - name: Cargo caches (DEV)
-        uses: kumasumit/ks-utility/.github/actions/tauri-dev-cache@main
+        uses: kumasumit/ks-utility/.github/actions/tauri-dev-cache@dev
         with:
           variant: ${{ needs.check.outputs.variant }}
           workspaces: shared/src-tauri -> target
@@ -431,7 +431,7 @@ jobs:
   publish:
     needs: [check, plan, ffmpeg-source, mac, extension, ffmpeg-windows, windows]
     if: ${{ !cancelled() && needs.plan.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
-    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml@main
+    uses: kumasumit/ks-utility/.github/workflows/tauri-app-release-publish.yml@dev
     permissions:
       contents: write
       id-token: write
