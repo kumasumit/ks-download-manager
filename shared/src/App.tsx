@@ -149,6 +149,12 @@ export default function App() {
         return setSettingsOpen(true);
       case "checkUpdates":
         setSettingsOpen(true);
+        // Settings opens at the top: bring "App updates" into view and mark it (DM-012).
+        setTimeout(() => {
+          const el = document.getElementById("app-updates");
+          el?.scrollIntoView({ block: "start", behavior: "smooth" });
+          el?.classList.add("ring-2", "ring-primary", "rounded-md", "p-2");
+        }, 300);
         return void checkNow();
       case "add":
         return setAdding(true);

@@ -277,7 +277,23 @@ type Updates<'a> = State<'a, Arc<appupdate::Updater>>;
 /// The running version, as the release build stamped it ("0.0.0" when built from source).
 #[tauri::command]
 fn app_version(u: Updates<'_>) -> String {
-    u.current().to_owned()
+    displayed_version(u.current(), option_env!("KSDM_BUILD_VERSION"))
+}
+
+/// What Settings shows: a DEV build's full version (`0.6.2-dev+abc1234`), else the running version.
+fn displayed_version(current: &str, build: Option<&str>) -> String {
+    build.filter(|b| !b.is_empty()).unwrap_or(current).to_owned()
+}
+
+#[cfg(test)]
+mod version_tests {
+    // issue: DM-014
+    #[test]
+    fn a_dev_build_shows_its_full_version_and_a_release_its_own() {
+        assert_eq!(super::displayed_version("0.6.2", Some("0.6.2-dev+abc1234")), "0.6.2-dev+abc1234");
+        assert_eq!(super::displayed_version("0.6.2", Some("")), "0.6.2");
+        assert_eq!(super::displayed_version("0.6.2", None), "0.6.2");
+    }
 }
 
 /// The update found by the last check (start-up or a click), if any.

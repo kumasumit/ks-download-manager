@@ -135,6 +135,8 @@ jobs:
     env:
       KSDM_TAG: ${{ needs.check.outputs.tag }}
       KSDM_VERSION: ${{ needs.check.outputs.version }}
+      # A DEV build shows its full version (X.Y.Z-dev+commit) in Settings; compiled in (DM-014).
+      KSDM_BUILD_VERSION: ${{ needs.check.outputs.dev-version }}
       KSDM_APP: src-tauri/target/aarch64-apple-darwin/release/bundle/macos/KS Download Manager${{ needs.check.outputs.variant == 'dev' && ' DEV' || '' }}.app
       KSDM_DMG: ${{ needs.check.outputs.dev-version && format('ks-download-manager-dev-{0}', needs.check.outputs.dev-version) || format('ks-download-manager-v{0}', needs.check.outputs.version) }}-macos-arm64.dmg
       # The DEV build (a rehearsal) adds the DEV overlay: its own identifier, name and icon.
@@ -375,6 +377,8 @@ jobs:
     env:
       KSDM_TAG: ${{ needs.check.outputs.tag }}
       KSDM_VERSION: ${{ needs.check.outputs.version }}
+      # A DEV build shows its full version (X.Y.Z-dev+commit) in Settings; compiled in (DM-014).
+      KSDM_BUILD_VERSION: ${{ needs.check.outputs.dev-version }}
       KSDM_SETUP: ${{ needs.check.outputs.dev-version && format('ks-download-manager-dev-{0}', needs.check.outputs.dev-version) || format('ks-download-manager-v{0}', needs.check.outputs.version) }}-windows-x64-setup.exe
       KSDM_CONFIG: ${{ needs.check.outputs.variant == 'dev' && '--config src-tauri/tauri.dev.conf.json' || '' }}
       # The installer test checks the DEV identity in a DEV build.

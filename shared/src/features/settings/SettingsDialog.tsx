@@ -52,9 +52,9 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <section className="grid gap-3">
+    <section id={id} className="grid gap-3 scroll-mt-2">
       <h3 className="text-sm font-semibold">{title}</h3>
       {children}
     </section>
@@ -374,7 +374,7 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
 
               <Separator />
 
-              <Section title={t("common.appUpdate.section")}>
+              <Section id="app-updates" title={t("common.appUpdate.section")}>
                 <p className="text-xs text-muted-foreground">
                   {appUpdate.current === null ? null : isDevVersion(appUpdate.current) ? t("common.appUpdate.dev") : t("common.appUpdate.current", { version: appUpdate.current })}
                 </p>
