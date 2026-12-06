@@ -78,6 +78,8 @@ Actions tab → **Release** → the run for the tag:
 
 ## 4. Rehearsal: the DEV build (before every tag)
 
+**Docs step:** update `README.md` and `README.hi.md` if the release changes what a user sees (install, setup, settings, privacy, troubleshooting). They go in the release pull request; see the suite's `specs/user-docs.md`.
+
 **Actions → Release → Run workflow**, pick `dev` and give the version (`X.Y.Z`, with its dated changelog section on `dev`), or
 
 ```bash

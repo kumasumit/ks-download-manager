@@ -1,5 +1,6 @@
 # 2026-12-06
 
+* **Update**: `README.md` (English) and `README.hi.md` (Hindi) are now user guides with the nine sections of the suite's `specs/user-docs.md`; the developer part is below the guide. [Release](../docs/release.md) has the step "update README.md and README.hi.md".
 * **Update**: [Issues](issues.md): DM-008 and DM-009 verified on the Windows laptop (round 4, 2026-12-06); DM-010 (about 1 s between the end of the transfer and the rename) logged, open.
 * **Update**: [Progress](progress.md): Windows is no longer a Beta from 0.6.2 (the installer is `…-setup.exe`, `beta-platforms` is empty, `ks-suite.json` drops the status).
 * **Update**: [Issues](issues.md): DM-009: the 15 s was two 7.5 s waits for an unreachable address (hyper-util splits the connect timeout across a name'"'"'s addresses); the engine now tries the addresses in parallel; the DEV build writes a log file.

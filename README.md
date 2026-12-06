@@ -1,6 +1,88 @@
 # KS Download Manager
 
+[हिंदी में पढ़ें](README.hi.md) · English
+
 > Part of the [KS-Suite](https://github.com/kumasumit/ks-suite).
+
+## What it does
+
+KS Download Manager downloads images, audio and video, and is built for speed: it fetches each file over many connections at once. It also downloads single videos and whole playlists from YouTube and other video sites, and a Chrome or Edge extension hands your browser downloads to it. It is free, with no ads and no tracking.
+
+## Platforms
+
+| Platform | Notes |
+|---|---|
+| Windows 10 and 11 | installer (.exe); no longer a Beta, tested on a real Windows PC |
+| macOS 11 or later | Apple silicon (M1 and later); disk image (.dmg) |
+| Chrome and Edge | a browser extension, loaded by hand (not on the Chrome Web Store) |
+
+## Download and install
+
+Every version is on the [Releases page](https://github.com/kumasumit/ks-download-manager/releases), with a `SHA256SUMS` file. To check a download, compare its checksum with the line for that file: on macOS run `shasum -a 256 <file>`; on Windows run `Get-FileHash -Algorithm SHA256 <file>` in PowerShell. The two must match.
+
+**macOS:** open the `.dmg` and drag **KS Download Manager** to **Applications**, then open it from Applications (not from the disk image). If macOS says it cannot be opened or is damaged, try once, then open **System Settings → Privacy & Security**, choose **Open Anyway** next to KS Download Manager and confirm. Or run in Terminal: `xattr -dr com.apple.quarantine "/Applications/KS Download Manager.app"`.
+
+**Windows:** run `…-windows-x64-setup.exe`. SmartScreen says "Windows protected your PC" because the installer is not code-signed: choose **More info → Run anyway**. It installs for your user only, without administrator rights.
+
+The app checks for a new version once a day (you can turn this off in Settings).
+
+## First-time setup: the browser extension
+
+The app works on its own. To send downloads from Chrome or Edge to it, add the extension:
+
+1. Download `ks-download-manager-extension-vX.Y.Z.zip` from the Releases page and unzip it into a folder you will keep (the browser loads it from there).
+2. Open the desktop app once, so it registers itself with the browser.
+3. In Chrome open `chrome://extensions` (in Edge, `edge://extensions`), turn on **Developer mode**, choose **Load unpacked** and pick that folder.
+
+The browser may warn about developer-mode extensions; that is expected. Once it is on, a **Download video** button appears on videos on supported sites, and downloads you start in the browser are taken over by the app.
+
+## Using it
+
+- **Add a download:** choose **Add URL**, paste a link, check the name, folder and quality, then **Download now** (or **Download later**). A link copied earlier can fill itself in.
+- **Pause, resume, delete:** use the toolbar; the list shows size, speed and time left. Finished files are under **Finished**; categories (video, audio, images, other) and queues are on the left.
+- **Video and playlists:** paste a video page link; the app lists the qualities and downloads the one you choose.
+- **Queues:** the main queue runs a few downloads at a time and starts the rest as they finish.
+- **Search** the list from the box at the top right.
+
+## Settings
+
+Open **Settings**. Changes apply when you save.
+
+- **Language:** same as the system, English or Hindi (हिंदी).
+- **Appearance → Theme:** system default, Light or Dark.
+- **Limits:** downloads at once, connections in total, connections per download, and an optional speed limit.
+- **Save folders** for video, audio, images and other files.
+- **Add download:** fill in a link from the clipboard.
+- **This computer:** keep the computer awake while downloading; notify when a download finishes or fails.
+- **Video:** prefer MP4, and update the video component.
+- **App updates:** check automatically, or press **Check for updates**.
+- **Leftover download files:** lists unfinished files the app made that are no longer in the list, and removes them only when you ask.
+
+## Privacy
+
+No ads, no analytics, no crash reporting. The app uses the network only for the downloads you start and the once-a-day check for a new version. The browser extension sends only the link of what you download, plus, for that one download, the site's cookies, the page it came from and the browser's identification, so files that need your sign-in work. These are used for that download only and never saved. Your download list and settings stay on your computer.
+
+You are responsible for having the right to download what you request. The app does not bypass DRM or other copy protection.
+
+## Troubleshooting
+
+- **A download stays at 0%:** check that the link opens in your browser; use **Pause** then **Resume**. Links that need a sign-in work best through the extension.
+- **The extension says the app is not installed:** open the desktop app once and reload the extension.
+- **macOS will not open the app, or Windows blocks the installer:** see the steps under Download and install.
+- **A file went to the wrong folder:** the folder is shown in the download's details; change the default under Settings → Save folders.
+- **Leftover half-downloaded files:** Settings → Leftover download files → **Look again**, then **Remove**.
+- **Still stuck:** open an issue in the [repository](https://github.com/kumasumit/ks-download-manager/issues).
+
+## Uninstall and where your data lives
+
+- **Windows:** **Settings → Apps → Installed apps → KS Download Manager → Uninstall.** This also removes the app's Chrome and Edge registrations. Settings and the list are in `%APPDATA%\com.ks.downloadmanager`.
+- **macOS:** drag the app to the Bin. Settings and the list are in `~/Library/Application Support/com.ks.downloadmanager`. Chrome's and Edge's small registration files stay behind and do nothing without the app; you can delete `com.ks.downloadmanager.json` from the `NativeMessagingHosts` folders of Chrome and Edge.
+- **The extension:** remove it from `chrome://extensions`.
+- Downloaded files stay where you saved them; uninstalling never deletes them.
+
+---
+
+# For developers
 
 A free download manager for images, audio and video, built for speed: each file is fetched over many connections at once. No ads and no tracking.
 
@@ -9,7 +91,7 @@ A free download manager for images, audio and video, built for speed: each file 
 | **Platform** | Windows · macOS (desktop) |
 | **Tech stack** | Rust (download engine) · Tauri (desktop shell) · TypeScript + React with shadcn/ui and Lucide icons (interface) |
 | **Chrome extension** | TypeScript, Manifest V3, in `shared/extension/` (loaded unpacked, not on the Chrome Web Store) |
-| **Status** | Latest release v0.2.0 (first release v0.1.2; v0.1.0 and v0.1.1 were tagged but never released): macOS and the Chrome extension; Windows too. See [stages](specs/stages.md) and the [changelog](CHANGELOG.md) |
+| **Status** | See the [changelog](CHANGELOG.md) and [stages](specs/stages.md) |
 
 ## Features
 
@@ -21,30 +103,6 @@ A free download manager for images, audio and video, built for speed: each file 
 ## Interface
 
 A clean, classic single-window layout: toolbar on top, categories and queues on the left, the download list in the middle, in light and dark themes. See [specs/ui.md](specs/ui.md).
-
-## Install
-
-Downloads are on the [Releases page](https://github.com/kumasumit/ks-download-manager/releases). **The app does not check for updates** (it uses the network only for the downloads you start); new versions are published on that page, so look there for updates.
-
-### macOS (11 or later)
-
-1. Download the disk image, `…-macos-arm64.dmg`. It is for Apple silicon (M1 and later) only; versions up to 0.4.1 also had an Intel one.
-2. Open it and drag **KS Download Manager** to **Applications**. Open the app from Applications, not from the disk image (from the disk image it cannot register with Chrome or Edge).
-3. If the release notes say the build is **not signed with an Apple Developer ID**, macOS refuses the first open ("cannot be opened" or "damaged"). Try to open it once, then open **System Settings → Privacy & Security**, choose **Open Anyway** next to the message about KS Download Manager, and confirm. Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/KS Download Manager.app"`.
-
-To remove it, drag the app to the Bin. It leaves Chrome's and Edge's small registration files behind, which do nothing without the app; delete them by hand if you like: `com.ks.downloadmanager.json` in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts` and `~/Library/Application Support/Microsoft Edge/NativeMessagingHosts`. Settings and the download list are in `~/Library/Application Support/com.ks.downloadmanager`.
-
-### Windows 10 and 11
-
-1. Download `…-windows-x64-setup.exe` (earlier releases named it `…-setup-beta.exe`).
-2. The installer is not code-signed, so SmartScreen says "Windows protected your PC": choose **More info → Run anyway**.
-3. It installs for your user account only, without administrator rights, and registers the app with Chrome and Edge (each one if it has been opened at least once on this PC). WebView2, which Windows 10 and 11 normally have, is installed for you if it is missing.
-
-To remove it: **Settings → Apps → Installed apps → KS Download Manager → Uninstall**. That also removes the app's Chrome and Edge registrations.
-
-### Checking a download
-
-Every file of a release has a build-provenance attestation showing it was built by this repository's GitHub Actions from the release tag; with the [GitHub CLI](https://cli.github.com): `gh attestation verify <file> -R kumasumit/ks-download-manager`.
 
 ## Building
 
