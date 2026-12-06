@@ -6,6 +6,7 @@ mod appupdate;
 mod clipboard;
 mod command;
 mod component;
+mod devlog;
 mod files;
 mod handoff;
 mod leftovers;

@@ -1354,8 +1354,19 @@ impl Manager {
     /// Picks the destination (resume in place, or a free name), probes, downloads into
     /// `<name>.ksdownload`, then gives the file its final name.
     async fn run(&self, record: &Record, cancel: CancelToken, progress: Progress) -> Result<DownloadOutcome, RunError> {
+        let started = Instant::now();
+        crate::devlog::line(&format!("download {} start {}", record.id, record.url));
+        #[cfg(feature = "dev")]
+        if let Some(host) = record.url.split("://").nth(1).and_then(|r| r.split('/').next()) {
+            // Slow name lookups or an unreachable IPv6 address show up here (DM-009's 7 s "Connecting").
+            let t = Instant::now();
+            let target = if host.contains(':') { host.to_string() } else { format!("{host}:443") };
+            let found = tokio::net::lookup_host(target).await.map(|a| a.collect::<Vec<_>>()).unwrap_or_default();
+            crate::devlog::line(&format!("download {} looked up {host}: {} IPv4, {} IPv6 in {:?}", record.id, found.iter().filter(|a| a.is_ipv4()).count(), found.iter().filter(|a| a.is_ipv6()).count(), t.elapsed()));
+        }
         let path = self.destination(record).await?;
         let info = self.probe_cached(&record.url).await?;
+        crate::devlog::line(&format!("download {} asked the server in {:?} (size {:?})", record.id, started.elapsed(), info.size));
         {
             let mut inner = self.lock();
             if let Some(r) = inner.records.iter_mut().find(|r| r.id == record.id) {
@@ -1388,7 +1399,9 @@ impl Manager {
             headers: self.browser_headers.lock().unwrap_or_else(|e| e.into_inner()).get(&record.id).cloned().unwrap_or_default(),
             ..DownloadOptions::default()
         };
+        let fetching = Instant::now();
         let result = engine::download(&record.url, &part, options).await;
+        crate::devlog::line(&format!("download {} transfer took {:?}", record.id, fetching.elapsed()));
         if result.is_err() && !part.exists() {
             let _ = std::fs::remove_file(&owner); // the engine removed a worthless partial file
         }
@@ -1402,9 +1415,7 @@ impl Manager {
         let finishing = Instant::now();
         self.complete(record.id, &path, &part).await?;
         // For a slow machine's report: marking and renaming a finished file should take no time.
-        if finishing.elapsed() >= Duration::from_secs(1) {
-            eprintln!("finishing {} took {:?} (marking and renaming)", path.display(), finishing.elapsed());
-        }
+        crate::devlog::line(&format!("download {} finishing took {:?} (marking and renaming), {:?} in all", record.id, finishing.elapsed(), started.elapsed()));
         let _ = std::fs::remove_file(&owner);
         Ok(outcome)
     }

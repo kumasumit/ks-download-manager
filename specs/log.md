@@ -1,3 +1,7 @@
+# 2026-12-06
+
+* **Update**: [Issues](issues.md): DM-009 round 2 (intermittent 15 s on the laptop); the DEV build writes a log file.
+
 # 2026-12-05
 
 * **Update**: [Issues](issues.md): DM-008 (extended-length path prefix shown) and DM-009 (tiny download held at 0%), fixed on dev.
