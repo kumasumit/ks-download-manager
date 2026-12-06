@@ -23,6 +23,7 @@ const STAND_IN = `
   let request = { url: "https://www.youtube.com/watch?v=x", height: 720 };
   const answers = { list_downloads: [], list_queues: [], get_settings: settings, default_folder: "/Users/x/Downloads", category_folder: null, app_version: "0.5.0", update_status: null, active_downloads: { running: 0, notResumable: 0 },
     probe_url: { kind: "video", name: "A clip.mkv", size: 900, resumable: true, category: "video", bestHeight: 1080, qualities: [{ height: 1080, width: 1920, size: 900 }, { height: 720, width: 1280, size: 500 }] } };
+  if (location.search === "?playlist") answers.probe_url = { kind: "video", name: "", size: null, resumable: true, category: "video", bestHeight: null, qualities: [], playlist: { title: "Two", entries: [1, 2].map((i) => ({ index: i, url: "https://www.youtube.com/watch?v=" + i, title: "Item " + i, duration: 60, unavailable: false, hasThumbnail: false })) } };
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = { transformCallback: () => 1, unregisterCallback() {}, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
     invoke: async (cmd, args) => { window.__calls.push([cmd, args]); if (cmd === "take_add_request") { const r = request; request = null; return r; } if (cmd === "add_download") return { id: 1 }; return answers[cmd] ?? null; } };`;
@@ -233,4 +234,15 @@ test("the dialog fits a short window: its buttons can be reached and it scrolls 
   const fit = await js(`(() => { const d = document.querySelector("[role=dialog]").getBoundingClientRect(); return { top: d.top >= 0, bottom: d.bottom <= innerHeight, scrolls: getComputedStyle(document.querySelector("[role=dialog]")).overflowY }; })()`);
   await cdp("Emulation.clearDeviceMetricsOverride");
   assert.deepEqual(fit, { top: true, bottom: true, scrolls: "auto" });
+});
+
+// issue: DM-019
+test("Enter presses Download while a playlist tick box has the focus", { skip }, async () => {
+  await cdp("Page.navigate", { url: url + "?playlist" });
+  await sleep(500);
+  await until(`document.querySelectorAll("[role=dialog] input[type=checkbox]").length >= 2`);
+  await js(`document.querySelectorAll("[role=dialog] input[type=checkbox]")[1].focus()`);
+  await sleep(200);
+  await enter();
+  await until(`window.__calls.some((c) => c[0] === "add_playlist")`);
 });

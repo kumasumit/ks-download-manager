@@ -239,6 +239,15 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
         </DialogHeader>
         <form
           className="grid gap-4"
+          // Enter presses Download wherever the focus is, except on a button (which then does its own thing). A tick box
+          // does not submit by itself in every web view, which left Enter dead in the playlist list (DM-019).
+          onKeyDown={(e) => {
+            const target = e.target as HTMLElement;
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (target instanceof HTMLButtonElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target instanceof HTMLAnchorElement) return;
+            e.preventDefault();
+            void attempt(true);
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             void attempt(true);

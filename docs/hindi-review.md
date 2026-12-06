@@ -468,6 +468,9 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `engine.internal` | Something went wrong in the download engine: {detail}. | डाउनलोड इंजन में गड़बड़ी हुई: {detail}। |
 | `engine.httpStatus` | The server answered HTTP {status}. | सर्वर ने HTTP {status} का जवाब दिया। |
 | `engine.network` | Network error: {detail}. | नेटवर्क में गड़बड़ी: {detail}। |
+| `engine.cantFind` | Can't find the server {host}. Check the link. | सर्वर {host} नहीं मिला। लिंक जाँचें। |
+| `engine.cantConnect` | Can't connect to {host}. Check the link and your internet connection. | {host} से जुड़ नहीं पाया। लिंक और इंटरनेट कनेक्शन जाँचें। |
+| `engine.timeout` | The server took too long to answer. Try again later. | सर्वर ने जवाब देने में बहुत देर की। बाद में फिर कोशिश करें। |
 | `engine.wrongPart` | The server sent the wrong part of the file. | सर्वर ने फ़ाइल का गलत हिस्सा भेजा। |
 | `engine.rangeIgnored` | The server ignored the request for part of the file. | सर्वर ने फ़ाइल के हिस्से का अनुरोध नहीं माना। |
 | `engine.incomplete` | The connection ended early: got {received} of {expected} bytes. | कनेक्शन बीच में टूट गया: {expected} में से {received} बाइट मिले। |

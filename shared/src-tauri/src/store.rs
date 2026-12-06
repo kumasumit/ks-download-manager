@@ -135,7 +135,9 @@ pub fn path(data_dir: &Path) -> PathBuf {
 }
 
 /// The saved list. A missing file is an empty list; a damaged or newer one is set aside
-/// as `downloads.json.bad` (so it is not overwritten) and the list starts empty.
+/// as `downloads.json.bad-<time>` (never overwritten, logged) and the list starts empty. A
+/// list that loads is copied to `downloads.json.bak-<time>` once per start, the newest
+/// three kept, so an update or a bad save can never be the only copy (DM-018).
 #[cfg(test)]
 pub fn load(file: &Path) -> Vec<Record> {
     load_all(file).downloads
@@ -157,15 +159,69 @@ pub fn load_all(file: &Path) -> Saved {
                     r.queue = None;
                 }
             }
+            if !downloads.is_empty() {
+                keep_backup(file);
+            }
             Saved { next_id: d.next_id.unwrap_or(0).max(after_list), downloads, queues: d.queues }
         }
         _ => Saved { downloads: set_aside(file), next_id: 1, queues: Vec::new() },
     }
 }
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// A file name beside `file` that does not exist yet: `<file><marker><time>`, with `-2`, `-3`… if taken.
+fn stamped(file: &Path, marker: &str) -> PathBuf {
+    let base = format!("{marker}{}", now_secs());
+    let mut candidate = with_suffix(file, &base);
+    let mut n = 2;
+    while candidate.exists() {
+        candidate = with_suffix(file, &format!("{base}-{n}"));
+        n += 1;
+    }
+    candidate
+}
+
+/// The old file is kept as `downloads.json.bad-<time>` (never over an earlier one) and the fact is logged.
 fn set_aside(file: &Path) -> Vec<Record> {
-    let _ = fs::rename(file, with_suffix(file, ".bad"));
+    let to = stamped(file, ".bad-");
+    let moved = fs::rename(file, &to).is_ok();
+    crate::devlog::line(&format!("downloads.json could not be read; {} as {}", if moved { "kept" } else { "could not be kept" }, to.display()));
     Vec::new()
+}
+
+/// A copy of the list that just loaded, `downloads.json.bak-<time>`; the three newest stay.
+fn keep_backup(file: &Path) {
+    let Some(dir) = file.parent() else { return };
+    let Some(name) = file.file_name().map(|n| n.to_string_lossy().into_owned()) else { return };
+    let prefix = format!("{name}.bak-");
+    let mut backups: Vec<(u64, PathBuf)> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            let stamp = n.strip_prefix(&prefix)?.split('-').next()?.parse::<u64>().ok()?;
+            Some((stamp, e.path()))
+        })
+        .collect();
+    let same = backups.iter().max_by_key(|(t, _)| *t).is_some_and(|(_, p)| match (fs::read(p), fs::read(file)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    });
+    if !same {
+        let to = stamped(file, ".bak-");
+        if fs::copy(file, &to).is_ok() {
+            backups.push((now_secs(), to));
+        }
+    }
+    backups.sort();
+    while backups.len() > 3 {
+        let (_, old) = backups.remove(0);
+        let _ = fs::remove_file(old);
+    }
 }
 
 /// Replaces the saved list atomically: write `downloads.json.tmp`, sync it, rename it
@@ -235,6 +291,8 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    include!("store_test.rs");
+
     #[test]
     fn the_next_id_survives_deleting_the_newest_download() {
         let dir = temp_dir();
@@ -280,7 +338,8 @@ mod tests {
         let file = path(&dir);
         fs::write(&file, b"{ not json").unwrap();
         assert!(load(&file).is_empty());
-        assert_eq!(fs::read(with_suffix(&file, ".bad")).unwrap(), b"{ not json");
+        let kept = fs::read_dir(&dir).unwrap().flatten().find(|e| e.file_name().to_string_lossy().contains(".bad-")).expect("kept as .bad-<time>");
+        assert_eq!(fs::read(kept.path()).unwrap(), b"{ not json");
         assert!(!file.exists());
         fs::remove_dir_all(&dir).unwrap();
     }

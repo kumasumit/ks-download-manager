@@ -62,3 +62,18 @@ test("the buttons are never greyed out for a blank field: they answer like Enter
   // A name typed by hand is kept when the link changes, and a later look-up does not replace it.
   assert.match(dialog, /if \(!nameTypedNow\.current\) setName\(p\.name\)/);
 });
+
+// issue: DM-019
+test("Enter presses Download wherever the focus is in the dialog, except on a button", () => {
+  assert.match(dialog, /e\.key !== "Enter"/);
+  assert.match(dialog, /target instanceof HTMLButtonElement \|\| target instanceof HTMLSelectElement/);
+});
+
+// issue: DM-019
+test("network failures have plain messages in both languages", () => {
+  for (const k of ["engine.cantFind", "engine.cantConnect", "engine.timeout"]) {
+    assert.ok(en[k] && hi[k], `${k} in both languages`);
+    assert.doesNotMatch(en[k], /detail|os error/);
+  }
+  assert.match(en["engine.cantFind"], /\{host\}/);
+});

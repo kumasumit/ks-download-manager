@@ -433,12 +433,45 @@ fn hide(_dir: &Path) {}
 
 /// The engine's messages start in lower case; the interface shows them as sentences.
 /// The message for an engine error. The engine's own `Display` text is for logs.
+/// The host in reqwest's "error sending request for url (http://host/path)": what the user typed, for the message.
+fn host_in(detail: &str) -> Option<String> {
+    let start = detail.find("url (")? + 5;
+    let url = &detail[start..detail[start..].find(')')? + start];
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let host = rest.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+    (!host.is_empty()).then(|| host.to_string())
+}
+
+/// A network failure in plain words (DM-019): a name that does not exist, a server that does not answer or a
+/// connection that takes too long. The technical detail goes to the log only; anything else keeps its detail.
+fn network_message(detail: &str) -> Msg {
+    crate::devlog::line(&format!("network error: {detail}"));
+    let low = detail.to_lowercase();
+    let host = host_in(detail).unwrap_or_default();
+    let dns = low.contains("dns error")
+        || low.contains("failed to lookup")
+        || low.contains("no such host")
+        || low.contains("name or service not known")
+        || low.contains("nodename nor servname")
+        || low.contains("os error 11001");
+    if dns {
+        return msg!("engine.cantFind", host = host);
+    }
+    if low.contains("timed out") || low.contains("timeout") || low.contains("os error 10060") {
+        return msg!("engine.timeout");
+    }
+    if low.contains("connection refused") || low.contains("error trying to connect") || low.contains("os error 10061") || low.contains("os error 111") || low.contains("network is unreachable") || low.contains("os error 10051") {
+        return msg!("engine.cantConnect", host = host);
+    }
+    msg!("engine.network", detail = detail)
+}
+
 fn engine_message(e: &EngineError) -> Msg {
     match e {
         EngineError::InvalidUrl(_) => msg!("engine.invalidUrl"),
         EngineError::InvalidOptions(m) | EngineError::Internal(m) => msg!("engine.internal", detail = m),
         EngineError::HttpStatus(s) => msg!("engine.httpStatus", status = s),
-        EngineError::Network(m) => msg!("engine.network", detail = m),
+        EngineError::Network(m) => network_message(m),
         EngineError::BadContentRange { .. } => msg!("engine.wrongPart"),
         EngineError::RangeIgnored => msg!("engine.rangeIgnored"),
         EngineError::Incomplete { expected, received } => msg!("engine.incomplete", received = received, expected = expected),
@@ -1679,6 +1712,7 @@ impl Manager {
             let mut inner = self.lock();
             let i = inner.records.iter().position(|r| r.id == id).ok_or_else(|| msg!("error.noSuchDownload"))?;
             let record = inner.records.remove(i);
+            crate::devlog::line(&format!("download {id} removed from the list (file deleted: {delete_file})"));
             if let Some(run) = inner.running.get_mut(&id) {
                 run.stop = Some(Stop::Delete);
                 run.deleted = Some(record.clone());
@@ -1696,6 +1730,8 @@ impl Manager {
     /// files stay on disk; partial files of unfinished downloads are deleted.
     pub async fn clear_all(&self) {
         let ids: Vec<u64> = self.lock().records.iter().map(|r| r.id).collect();
+        // The list is emptied only on the user's own action; the log says so (DM-018).
+        crate::devlog::line(&format!("clear all: removing {} downloads from the list", ids.len()));
         for id in ids {
             let _ = self.delete(id, false).await;
         }
@@ -2685,6 +2721,19 @@ mod tests {
         assert_eq!(log.0.lock().unwrap().iter().filter(|l| l.starts_with("removed")).count(), 5);
         assert!(store::load(&store::path(&dir.join("data"))).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    // issue: DM-019
+    #[test]
+    fn network_failures_get_plain_messages_and_the_detail_stays_out_of_them() {
+        let dns = "error sending request for url (http://x/): client error (Connect): dns error: No such host is known. (os error 11001)";
+        assert_eq!(host_in(dns).as_deref(), Some("x"));
+        let m = network_message(dns);
+        assert_eq!(m.code(), "engine.cantFind");
+        assert!(!format!("{m:?}").contains("os error"), "no technical detail in the message");
+        assert_eq!(network_message("operation timed out").code(), "engine.timeout");
+        assert_eq!(network_message("error sending request for url (https://a.b/c): tcp connect error: Connection refused (os error 10061)").code(), "engine.cantConnect");
+        assert_eq!(network_message("the reply is not text").code(), "engine.network", "an unknown one keeps its detail");
     }
 
     // issue: DM-016

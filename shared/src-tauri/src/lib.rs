@@ -44,6 +44,19 @@ fn background(theme: Theme) -> Color {
 }
 
 /// Sends manager updates to the window.
+/// The smallest window (logical pixels), the same as `minWidth`/`minHeight` in tauri.conf.json.
+const MIN_WIDTH: f64 = 820.0;
+const MIN_HEIGHT: f64 = 480.0;
+
+/// The size to set when a window of `width` x `height` is below the minimum; None when it is fine or has no size
+/// at all (a minimised window reports 0 x 0).
+fn clamp_to_minimum(width: f64, height: f64) -> Option<(f64, f64)> {
+    if width <= 0.0 || height <= 0.0 || (width >= MIN_WIDTH && height >= MIN_HEIGHT) {
+        return None;
+    }
+    Some((width.max(MIN_WIDTH), height.max(MIN_HEIGHT)))
+}
+
 struct WindowEvents(AppHandle);
 
 impl Events for WindowEvents {
@@ -628,6 +641,15 @@ pub fn run() {
             let _ = app.emit("menu", event.id().as_ref());
         })
         .on_window_event(|window, event| {
+            // The window never gets smaller than the layouts are made for, however it is resized (DM-019): the
+            // configured minimum alone is not enforced for every way a window can be sized.
+            if let WindowEvent::Resized(size) = event
+                && !window.is_minimized().unwrap_or(false)
+                && let Ok(scale) = window.scale_factor()
+                && let Some((w, h)) = clamp_to_minimum(size.width as f64 / scale, size.height as f64 / scale)
+            {
+                let _ = window.set_size(tauri::LogicalSize::new(w, h));
+            }
             if let WindowEvent::CloseRequested { api, .. } = event
                 && confirm_quit(window.app_handle())
             {
@@ -722,5 +744,22 @@ mod theme_tests {
         assert_eq!(window_theme("system"), None, "None lets the window follow the system");
         assert_eq!(window_theme("anything else"), None);
         assert_ne!(background(Theme::Dark), background(Theme::Light));
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    // issue: DM-019
+    #[test]
+    fn a_window_below_the_minimum_is_set_back_to_it() {
+        assert_eq!(clamp_to_minimum(200.0, 200.0), Some((820.0, 480.0)));
+        assert_eq!(clamp_to_minimum(1000.0, 300.0), Some((1000.0, 480.0)));
+        assert_eq!(clamp_to_minimum(700.0, 900.0), Some((820.0, 900.0)));
+        assert_eq!(clamp_to_minimum(1180.0, 720.0), None);
+        assert_eq!(clamp_to_minimum(0.0, 0.0), None, "a minimised window is left alone");
+        let conf = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json")).unwrap();
+        assert!(conf.contains("\"minWidth\": 820") && conf.contains("\"minHeight\": 480"), "same numbers as the configuration");
     }
 }

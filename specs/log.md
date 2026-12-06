@@ -1,5 +1,6 @@
 # 2026-12-06
 
+* **Update**: [Issues](issues.md): DM-018 (history lost after an update: backups and kept copies of the list, removals logged) and DM-019 (plain network errors, Enter in the playlist list, enforced minimum window size).
 * **Update**: [Issues](issues.md): DM-017 round 2 (laptop): the Add dialog's buttons answer a blank name or folder like Enter, one message at a time, the dialog scrolls inside the window, the replaced-characters note is clearer, a hand-typed name survives a link change.
 * **Update**: [Issues](issues.md): DM-017: the Add dialog answers Enter on a blank or invalid link, a blank file name or folder, and announces replaced characters, in English and Hindi; the old link's name no longer stays.
 * **Update**: [Issues](issues.md): DM-016: a finished entry whose file was deleted no longer keeps its name from the next download.
