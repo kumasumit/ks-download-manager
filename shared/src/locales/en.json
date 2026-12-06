@@ -290,5 +290,10 @@
   "menu.fullscreen": "Full Screen",
   "menu.helpItem": "KS Download Manager Help",
   "notify.finished": "Download finished",
-  "notify.failed": "Download failed"
+  "notify.failed": "Download failed",
+  "add.needLink": "Paste a link to download.",
+  "add.notALink": "This isn't a web link. A link starts with http:// or https://.",
+  "add.nameFromLink": "The file name was empty, so the name from the link is used.",
+  "add.folderDefault": "The folder was empty, so the Downloads folder is used.",
+  "add.namesReplaced": "Characters a file name can't have (< > : \" / \\ | ? *) are replaced with “_” when it is saved."
 }

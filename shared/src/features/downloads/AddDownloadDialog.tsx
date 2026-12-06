@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { t } from "@/lib/i18n";
 import { api, message } from "./api";
 import { formatBytes } from "./format";
+import { hasReplacedChars, linkProblem, looksLikeUrl, resolveBlanks } from "./addCheck";
 import { allAvailable } from "./playlist";
 import { PlaylistPicker } from "./PlaylistPicker";
 import { BEST, distinct, offeredLabel, startingQuality, type Quality } from "./quality";
@@ -32,15 +33,6 @@ function bestText(probe: ProbeView): string {
 }
 
 const categoryLabel = (c: Category) => t(`category.${c}`);
-
-function looksLikeUrl(s: string): boolean {
-  try {
-    const u = new URL(s.trim());
-    return u.protocol === "http:" || u.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 interface Props {
   open: boolean;
@@ -62,6 +54,8 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   const [folderChosen, setFolderChosen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Plain notes (not errors): a field was empty and took its default (DM-017). */
+  const [notes, setNotes] = useState<string[]>([]);
   /** Playlist links: the ticked entries (by position) and the number prefix. */
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const [numbered, setNumbered] = useState(true);
@@ -77,6 +71,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
     setUrl(initialUrl ?? "");
     setProbe(null);
     setName("");
+    setNotes([]);
     setError(null);
     setBusy(false);
     setFolderChosen(false);
@@ -116,6 +111,9 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
   useEffect(() => {
     const u = url.trim();
     setProbe(null);
+    // The previous link's name must not stay in the field (DM-017).
+    setName("");
+    setNotes([]);
     setError(null);
     if (!looksLikeUrl(u)) {
       setProbing(false);
@@ -164,6 +162,31 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
     }
   };
 
+  /** Enter: adds when everything is filled in; otherwise says what is missing, or fills the default in and says so (DM-017). */
+  const submit = async () => {
+    if (busy) return;
+    const problem = linkProblem(url);
+    if (problem) {
+      setError(t(problem));
+      return;
+    }
+    if (probing) {
+      setError(t("add.checking"));
+      return;
+    }
+    if (!probe) return; // the look-up failed: its message is already shown
+    if (!ready) {
+      const fallback = await api.defaultFolder().catch(() => "");
+      const r = resolveBlanks(name, folder, { linkName: probe.name, defaultFolder: fallback });
+      if (r.notes.length === 0) return;
+      setName(r.name);
+      setFolder(r.folder);
+      setNotes(r.notes.map((k) => t(k)));
+      return;
+    }
+    void add(true);
+  };
+
   const playlist = probe?.playlist ?? null;
   const ready =
     probe !== null && (playlist ? ticked.size > 0 : name.trim() !== "") && folder.trim() !== "" && !busy;
@@ -187,7 +210,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (ready) void add(true);
+            void submit();
           }}
         >
           <div className="grid gap-2">
@@ -265,6 +288,7 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
             <div className="grid gap-2">
               <Label htmlFor="add-name">{t("add.fileName")}</Label>
               <Input id="add-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!probe} spellCheck={false} />
+              {hasReplacedChars(name) && <p className="text-xs text-muted-foreground">{t("add.namesReplaced")}</p>}
             </div>
           )}
           <div className="grid gap-2">
@@ -287,6 +311,12 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
               {playlist ? t("playlist.folderNote", { name }) : t("add.noOverwrite")}
             </p>
           </div>
+
+          {notes.length > 0 && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {notes.join(" ")}
+            </p>
+          )}
 
           {error && (
             <p role="alert" className="text-sm text-destructive">

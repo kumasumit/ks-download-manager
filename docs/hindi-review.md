@@ -130,16 +130,16 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | Terminal | टर्मिनल | — | approved |
 | Shell | शेल | — | approved |
 | Theme | थीम | — | approved |
-| System default (theme) | सिस्टम डिफ़ॉल्ट | — | owner review |
-| Light (theme) | लाइट | — | owner review |
-| Dark (theme) | डार्क | — | owner review |
+| System default (theme) | सिस्टम डिफ़ॉल्ट | — | approved |
+| Light (theme) | लाइट | — | approved |
+| Dark (theme) | डार्क | — | approved |
 | Shortcut | शॉर्टकट | — | approved |
 | Font | फ़ॉन्ट | — | approved |
 | Command palette | कमांड पैलेट | — | approved |
 | Shell integration | शेल इंटीग्रेशन | — | approved |
 | Scrollback | स्क्रॉलबैक | — | approved |
 | Accent colour | मुख्य रंग | — | approved |
-| Appearance | रूप-रंग | — | approved |
+| Appearance | दिखावट | रूप-रंग | approved |
 | Budget | बजट | — | approved |
 | Result | नतीजा | — | approved |
 | Results | नतीजे | — | approved |
@@ -502,7 +502,7 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `update.install` | Could not install the update: {detail}. | अपडेट इंस्टॉल नहीं हो पाया: {detail}। |
 | `update.unpack` | Could not unpack the update. | अपडेट खोला नहीं जा सका। |
 | `appUpdate.hash` | Could not check the download. | डाउनलोड की जांच नहीं हो पाई। |
-| `appUpdate.devBuild` | This is a DEV build. It does not look for production versions; install the next DEV build by hand. | यह DEV बिल्ड है। यह प्रोडक्शन वर्ज़न नहीं खोजता; अगला DEV बिल्ड खुद इंस्टॉल करें। |
+| `appUpdate.devBuild` | Checked just now: DEV builds don't look for production versions. Install the next DEV build by hand. | अभी जांचा: DEV बिल्ड प्रोडक्शन वर्ज़न नहीं खोजते। अगला DEV बिल्ड खुद इंस्टॉल करें। |
 | `notice.title` | Before you start | शुरू करने से पहले |
 | `notice.rights` | Download only what you have the right to download. You are responsible for what you download and how you use it. | सिर्फ़ वही डाउनलोड करें जिसे डाउनलोड करने का आपको हक़ है। आप क्या डाउनलोड करते हैं और उसका इस्तेमाल कैसे करते हैं, इसकी ज़िम्मेदारी आपकी है। |
 | `notice.drm` | KS Download Manager does not remove or get around copy protection (DRM). Paid streaming services and videos that need a sign-in are not supported. | KS Download Manager कॉपी प्रोटेक्शन (DRM) को न हटाता है, न उससे बचने का रास्ता निकालता है। पेड स्ट्रीमिंग सेवाएं और लॉगिन वाले वीडियो सपोर्ट नहीं होते। |
@@ -530,6 +530,11 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `menu.helpItem` | KS Download Manager Help | KS Download Manager मदद |
 | `notify.finished` | Download finished | डाउनलोड पूरा हुआ |
 | `notify.failed` | Download failed | डाउनलोड नहीं हो पाया |
+| `add.needLink` | Paste a link to download. | डाउनलोड के लिए कोई लिंक पेस्ट करें। |
+| `add.notALink` | This isn't a web link. A link starts with http:// or https://. | यह वेब लिंक नहीं है। लिंक http:// या https:// से शुरू होता है। |
+| `add.nameFromLink` | The file name was empty, so the name from the link is used. | फ़ाइल का नाम खाली था, इसलिए लिंक वाला नाम इस्तेमाल हुआ। |
+| `add.folderDefault` | The folder was empty, so the Downloads folder is used. | फ़ोल्डर खाली था, इसलिए Downloads फ़ोल्डर इस्तेमाल हुआ। |
+| `add.namesReplaced` | Characters a file name can't have (< > : " / \ \| ? *) are replaced with “_” when it is saved. | फ़ाइल के नाम में जो अक्षर नहीं हो सकते (< > : " / \ \| ? *) सेव करते समय “_” से बदल दिए जाते हैं। |
 
 ## Chrome extension (`extension/_locales`)
 
