@@ -175,6 +175,10 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
       return;
     }
     if (!probe) return; // the look-up failed: its message is already shown
+    if (probe.playlist && ticked.size === 0) {
+      setError(t("add.tickOne"));
+      return;
+    }
     if (!ready) {
       const fallback = await api.defaultFolder().catch(() => "");
       const r = resolveBlanks(name, folder, { linkName: probe.name, defaultFolder: fallback });
@@ -208,6 +212,14 @@ export function AddDownloadDialog({ open, onOpenChange, onAdded, initialUrl, ini
         </DialogHeader>
         <form
           className="grid gap-4"
+          // Enter in a field submits the form only while the submit button is enabled; with it disabled the browser does
+          // nothing and says nothing, which was DM-017. So Enter is handled here when the dialog is not ready yet.
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !ready && e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
+              e.preventDefault();
+              void submit();
+            }
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             void submit();

@@ -133,3 +133,46 @@ test("Download adds it with the typed name, then closes", { skip }, async () => 
   const added = await js(`window.__calls.find((c) => c[0] === "add_download")[1]`);
   assert.deepEqual([added.name, added.height], ["A clip.mkv mine", 720]);
 });
+
+// issue: DM-017
+const setValue = (id, value) =>
+  js(`(() => { const i = document.getElementById(${JSON.stringify(id)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ${JSON.stringify(value)}); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+const enter = () => key("Enter", { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+const added = () => js(`window.__calls.some((c) => c[0] === "add_download")`);
+
+// issue: DM-017
+test("Enter on a blank link and on a link that is not a web link says so, and the old name goes", { skip }, async () => {
+  await typed();
+  await setValue("add-url", "");
+  await sleep(300);
+  assert.equal(await js(`document.getElementById("add-name").value`), "");
+  await js(`document.getElementById("add-url").focus()`);
+  await enter();
+  await until(`[...document.querySelectorAll("[role=alert]")].some((e) => e.textContent.includes("Paste a link to download"))`);
+  await setValue("add-url", "not a url");
+  await sleep(300);
+  await js(`document.getElementById("add-url").focus()`);
+  await enter();
+  await until(`[...document.querySelectorAll("[role=alert]")].some((e) => e.textContent.includes("isn't a web link"))`);
+  assert.equal(await added(), false);
+});
+
+// issue: DM-017
+test("Enter on a blank file name uses the link's name and a blank folder the Downloads folder, and says so, without adding", { skip }, async () => {
+  await typed();
+  await setValue("add-name", "");
+  await setValue("add-folder", "");
+  await sleep(200);
+  await enter();
+  await until(`[...document.querySelectorAll("[role=status]")].some((e) => e.textContent.includes("name from the link") && e.textContent.includes("Downloads folder"))`);
+  assert.equal(await js(`document.getElementById("add-name").value`), "A clip.mkv");
+  assert.equal(await js(`document.getElementById("add-folder").value`), "/Users/x/Downloads");
+  assert.equal(await added(), false);
+});
+
+// issue: DM-017
+test("a file name with characters it cannot have gets a note", { skip }, async () => {
+  await typed();
+  await setValue("add-name", "bad<>:?name.txt");
+  await until(`document.body.textContent.includes("are replaced with")`);
+});

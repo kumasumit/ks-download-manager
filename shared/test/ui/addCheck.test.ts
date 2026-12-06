@@ -7,7 +7,7 @@ const en = JSON.parse(readFileSync(new URL("../../src/locales/en.json", import.m
 const hi = JSON.parse(readFileSync(new URL("../../src/locales/hi.json", import.meta.url), "utf8"));
 const dialog = readFileSync(new URL("../../src/features/downloads/AddDownloadDialog.tsx", import.meta.url), "utf8");
 
-const keys = ["add.needLink", "add.notALink", "add.nameFromLink", "add.folderDefault", "add.namesReplaced"];
+const keys = ["add.needLink", "add.notALink", "add.nameFromLink", "add.folderDefault", "add.namesReplaced", "add.tickOne"];
 
 // issue: DM-017
 test("a blank link and a link that is not a web link each get a message key, not silence", () => {
@@ -42,6 +42,7 @@ test("every message exists in English and Hindi, and the dialog shows them and c
   }
   assert.match(dialog, /setError\(t\(problem\)\)/);
   assert.match(dialog, /setNotes\(r\.notes\.map/);
+  assert.match(dialog, /ticked\.size === 0\) \{\s+setError\(t\("add\.tickOne"\)\)/);
   assert.match(dialog, /hasReplacedChars\(name\)/);
   // The link effect empties the name, so the previous link's name does not stay.
   assert.match(dialog, /The previous link's name must not stay in the field \(DM-017\)\.\s+setName\(""\)/);
