@@ -1,5 +1,6 @@
 # 2026-12-06
 
+* **Update**: [Issues](issues.md): DM-024 (a flaky engine progress test on the Windows runner; to be made deterministic next round).
 * **Update**: [Issues](issues.md): DM-021 (the Download button after a failed look-up looks again), DM-022 (Name keeps 30% of the list; columns drop by list width) and DM-023 (a note goes when its field is edited).
 * **Update**: [Issues](issues.md): DM-018 closed as not a fault (the owner pressed Clear all; the list safeguards stay) and DM-020 (the toolbar and list need no sideways scroll down to the minimum window).
 * **Update**: [Issues](issues.md): DM-018 (history lost after an update: backups and kept copies of the list, removals logged) and DM-019 (plain network errors, Enter in the playlist list, enforced minimum window size).
