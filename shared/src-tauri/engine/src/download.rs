@@ -325,10 +325,12 @@ async fn segmented(
         RangeSource(Arc::new(move || weak.upgrade().map(|c| c.table().assignments()).unwrap_or_default())),
     );
 
+    let t_checkpoint = Instant::now();
     let mut result = match ctx.checkpoint().await {
         Ok(()) => run_workers(&ctx, &host, start, &options.cancel, options.checkpoint_interval).await,
         Err(e) => Err(e.into()),
     };
+    crate::http::trace(|| format!("engine segmented: {size} bytes, {slots} connections, checkpoint and workers took {:?}", t_checkpoint.elapsed()));
     if result.is_ok() && ctx.table().written() != [Range { start: 0, end: size }] {
         result = Err(EngineError::Internal("ranges finished but the file is not complete".into()));
     }
@@ -740,7 +742,7 @@ async fn stopped(cancel: &CancelToken, abort: &CancelToken) {
 /// Stopping is cooperative: the worker first writes out what it has buffered, so a pause
 /// keeps every byte that arrived.
 async fn worker(ctx: &Ctx, id: usize, cancel: &CancelToken, abort: &CancelToken) -> Result<(), EngineError> {
-    let client = client()?; // its own pool, so its own TCP connection, reused range to range
+    let client = client(&ctx.url)?; // its own pool, so its own TCP connection, reused range to range
     let mut file = OpenOptions::new().write(true).open(&ctx.destination).await?;
     let mut buf = WriteBuf { start: 0, data: Vec::with_capacity(WRITE_BUFFER), since: Instant::now() };
     let counter = ctx.counters.get(id).ok_or_else(|| EngineError::Internal("missing counter".into()))?;
@@ -808,7 +810,10 @@ async fn fetch(
         // If the file changed, the server sends 200 and we restart rather than mix versions.
         request = request.header(IF_RANGE, v);
     }
+    let t_request = Instant::now();
+    crate::http::trace(|| format!("engine connection {id}: requesting bytes={first}-{last} from {}", ctx.url.host_str().unwrap_or("?")));
     let mut response = request.send().await.map_err(EngineError::from)?;
+    crate::http::trace(|| format!("engine connection {id}: {} headers in {:?}", response.status(), t_request.elapsed()));
     match response.status() {
         StatusCode::PARTIAL_CONTENT => ctx.check_206(sent.as_deref(), response.headers())?,
         StatusCode::OK => return Err(ctx.whole_file_reply(sent.as_deref(), response.headers())),
@@ -881,7 +886,7 @@ async fn single(info: ProbeInfo, destination: &Path, options: &DownloadOptions) 
             }
             None => None,
         };
-        let client = client()?;
+        let client = client(&url)?;
         let mut failures = 0;
         loop {
             counter.store(0, Ordering::Relaxed);

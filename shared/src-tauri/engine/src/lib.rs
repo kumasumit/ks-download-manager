@@ -9,6 +9,7 @@
 //! This crate has no Tauri dependency and builds and tests on its own.
 
 mod control;
+mod dns;
 mod download;
 mod error;
 mod http;
@@ -25,6 +26,6 @@ pub use download::{
 };
 pub use error::EngineError;
 pub use limits::{Adaptive, ConnectionBudget, HostLimits, MIN_PER_CONNECTION, SpeedLimit};
-pub use http::RequestHeaders;
+pub use http::{RequestHeaders, set_trace};
 pub use probe::{ProbeInfo, SmallClient, Validator, fetch_text, probe, probe_with};
 pub use retry::RetryPolicy;

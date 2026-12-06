@@ -12,8 +12,10 @@ pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(25);
 /// One client per connection. Each `Client` has its own pool, so every range really
 /// gets its own TCP connection (specs/engine.md: per-connection limits, no HTTP/2 multiplexing).
 /// The crate is built without reqwest's `http2` feature, so this is always HTTP/1.1.
-pub(crate) fn client() -> Result<Client, EngineError> {
+pub(crate) fn client(url: &Url) -> Result<Client, EngineError> {
     Client::builder()
+        // The address that answers first goes first, so one unreachable address does not hold every connection (DM-009).
+        .dns_resolver(std::sync::Arc::new(crate::dns::ReachableFirst { port: url.port_or_known_default().unwrap_or(443) }))
         .connect_timeout(Duration::from_secs(30))
         .read_timeout(READ_TIMEOUT)
         .user_agent(concat!("KS-Download-Manager/", env!("CARGO_PKG_VERSION")))
@@ -79,6 +81,21 @@ pub(crate) fn parse_url(url: &str) -> Result<Url, EngineError> {
 
 // `Content-Range` parsing is generic: it lives in ks-utility.
 pub(crate) use ks_utility::content_range::{ContentRange, parse_content_range};
+
+/// An optional listener for what the engine does and how long each step takes (the DEV build's log file and the
+/// Windows diagnostic, DM-009). Nothing is called when none is set.
+static TRACE: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
+
+/// Sets the listener; only the first call counts.
+pub fn set_trace(listener: fn(&str)) {
+    let _ = TRACE.set(listener);
+}
+
+pub(crate) fn trace(message: impl FnOnce() -> String) {
+    if let Some(listener) = TRACE.get() {
+        listener(&message());
+    }
+}
 
 #[cfg(test)]
 mod tests {

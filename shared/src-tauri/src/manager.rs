@@ -1355,6 +1355,8 @@ impl Manager {
     /// `<name>.ksdownload`, then gives the file its final name.
     async fn run(&self, record: &Record, cancel: CancelToken, progress: Progress) -> Result<DownloadOutcome, RunError> {
         let started = Instant::now();
+        #[cfg(feature = "dev")]
+        engine::set_trace(crate::devlog::line);
         crate::devlog::line(&format!("download {} start {}", record.id, record.url));
         #[cfg(feature = "dev")]
         if let Some(host) = record.url.split("://").nth(1).and_then(|r| r.split('/').next()) {
@@ -1362,6 +1364,11 @@ impl Manager {
             let t = Instant::now();
             let target = if host.contains(':') { host.to_string() } else { format!("{host}:443") };
             let found = tokio::net::lookup_host(target).await.map(|a| a.collect::<Vec<_>>()).unwrap_or_default();
+            if let Some(addr) = found.first().copied() {
+                let c = Instant::now();
+                let ok = tokio::time::timeout(Duration::from_secs(5), tokio::net::TcpStream::connect(addr)).await.map(|r| r.is_ok());
+                crate::devlog::line(&format!("download {} TCP connect to {addr}: {ok:?} in {:?}", record.id, c.elapsed()));
+            }
             crate::devlog::line(&format!("download {} looked up {host}: {} IPv4, {} IPv6 in {:?}", record.id, found.iter().filter(|a| a.is_ipv4()).count(), found.iter().filter(|a| a.is_ipv6()).count(), t.elapsed()));
         }
         let path = self.destination(record).await?;

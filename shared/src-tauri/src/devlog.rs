@@ -1,6 +1,7 @@
 //! The DEV build's log file, so a tester can send what happened (DM-009's slow tiny download left nothing to read
 //! on Windows). Lines are `unix-seconds.millis message`, in `<data folder>/logs/ksdm.log`; the file is cut back when it
 //! passes 1 MB. The production build writes nothing.
+#![cfg_attr(not(feature = "dev"), allow(dead_code))]
 use std::io::Write;
 use std::path::{Path, PathBuf};
 

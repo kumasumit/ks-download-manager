@@ -1,6 +1,6 @@
 # 2026-12-06
 
-* **Update**: [Issues](issues.md): DM-009 round 2 (intermittent 15 s on the laptop); the DEV build writes a log file.
+* **Update**: [Issues](issues.md): DM-009: the 15 s was two 7.5 s waits for an unreachable address (hyper-util splits the connect timeout across a name'"'"'s addresses); the engine now tries the addresses in parallel; the DEV build writes a log file.
 
 # 2026-12-05
 

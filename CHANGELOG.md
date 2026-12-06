@@ -11,6 +11,7 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 - Windows: the download details show the folder without the `\\?\` prefix.
 - A tiny download shows 100% and Done as soon as its file is written, also when the size was not known.
 - The downloaded update installer is removed after an in-place update.
+- A small download no longer waits 15 s on some networks: when the first address of a server does not answer, the one that does is used at once.
 - DEV builds write a log file (`logs/ksdm.log` in the app data folder) with the timings of each download.
 
 ## [0.6.1] - 2026-12-05

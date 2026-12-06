@@ -16,6 +16,8 @@ fn mb(bytes: u64) -> f64 {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() {
+    // Prints what the engine does and how long each step takes (DM-009).
+    engine::set_trace(|m| println!("[{:?}] {m}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default()));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(url), Some(out)) = (args.first(), args.get(1)) else {
         eprintln!("usage: fetch <url> <output-file> [connections 1-32, default {DEFAULT_CONNECTIONS}]");

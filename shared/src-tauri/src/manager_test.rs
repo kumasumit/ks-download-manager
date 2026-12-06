@@ -71,3 +71,64 @@ async fn a_download_is_done_when_its_last_byte_arrives_not_when_the_server_close
     assert_eq!(get(&m, r.id).received, 27);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A server that behaves like GitHub's release downloads: the first link redirects to a second path, which answers a
+/// Range request with 206 and Content-Range (and a plain request with 200), keeping the connection open after the body.
+fn range_server_behind_redirect(body: &'static [u8]) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut s) = stream else { continue };
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 4096];
+                let mut pending = Vec::new();
+                loop {
+                    let n = s.read(&mut buf).unwrap_or(0);
+                    if n == 0 {
+                        return;
+                    }
+                    pending.extend_from_slice(&buf[..n]);
+                    while let Some(end) = pending.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&pending[..end]).to_string();
+                        pending.drain(..end + 4);
+                        let first = head.lines().next().unwrap_or("").to_string();
+                        let is_get = first.starts_with("GET");
+                        let reply: Vec<u8> = if first.contains("/start") {
+                            format!("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{port}/asset\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n").into_bytes()
+                        } else if let Some(range) = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("range: bytes=").map(str::to_string)) {
+                            let (a, b) = range.split_once('-').unwrap();
+                            let first_byte: usize = a.trim().parse().unwrap();
+                            let last_byte: usize = b.trim().parse::<usize>().unwrap().min(body.len() - 1);
+                            let part = &body[first_byte..=last_byte];
+                            let mut r = format!("HTTP/1.1 206 Partial Content\r\nAccept-Ranges: bytes\r\nContent-Range: bytes {first_byte}-{last_byte}/{}\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n", body.len(), part.len()).into_bytes();
+                            if is_get { r.extend_from_slice(part); }
+                            r
+                        } else {
+                            let mut r = format!("HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n", body.len()).into_bytes();
+                            if is_get { r.extend_from_slice(body); }
+                            r
+                        };
+                        let _ = s.write_all(&reply);
+                    }
+                }
+            });
+        }
+    });
+    format!("http://127.0.0.1:{port}/start/SHA256SUMS")
+}
+
+// issue: DM-009
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tiny_ranged_download_behind_a_redirect_finishes_at_once() {
+    let dir = temp_dir();
+    let (m, _log) = manager(&dir, &[]);
+    let url = range_server_behind_redirect(&[b'x'; 420]);
+    let started = Instant::now();
+    let r = m.add(&url, "SHA256SUMS", dir.to_str().unwrap(), true, None).await.unwrap();
+    wait_until(&m, |l| l.iter().any(|x| x.id == r.id && x.status == Status::Finished)).await;
+    assert!(started.elapsed() < Duration::from_secs(1), "took {:?}", started.elapsed());
+    assert_eq!(get(&m, r.id).received, 420);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

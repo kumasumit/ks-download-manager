@@ -70,9 +70,12 @@ pub async fn probe(url: &str) -> Result<ProbeInfo, EngineError> {
 /// [`probe`] with the browser's headers for a download handed over from it.
 pub async fn probe_with(url: &str, headers: &RequestHeaders) -> Result<ProbeInfo, EngineError> {
     let url = parse_url(url)?;
-    let client = client()?;
+    let client = client(&url)?;
+    let t = std::time::Instant::now();
+    crate::http::trace(|| format!("engine probe: asking {}", url.host_str().unwrap_or("?")));
     let resp = get_with(&client, &url, headers).header(RANGE, "bytes=0-0").send().await?;
     let status = resp.status();
+    crate::http::trace(|| format!("engine probe: {status} from {} (after redirects) in {:?}", resp.url().host_str().unwrap_or("?"), t.elapsed()));
     let headers = resp.headers().clone();
     let final_url = resp.url().clone();
     let content_length = resp.content_length();
@@ -123,7 +126,7 @@ pub async fn fetch_text(url: &str, max: usize) -> Result<String, EngineError> {
 /// soon as the reply passes `max`, so a large reply is never read whole.
 async fn fetch_bytes(url: &str, max: usize) -> Result<Vec<u8>, EngineError> {
     let url = parse_url(url)?;
-    let client = client()?;
+    let client = client(&url)?;
     let mut resp = get(&client, &url).send().await?;
     if !resp.status().is_success() {
         return Err(EngineError::HttpStatus(resp.status().as_u16()));
