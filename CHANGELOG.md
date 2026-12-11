@@ -4,6 +4,12 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-11
+
+### Fixed
+
+- A long file name with no spaces no longer spills out of the Delete dialog; every dialog wraps long words inside its box (DM-025).
+
 ## [0.6.2] - 2026-12-06
 
 ### Changed
