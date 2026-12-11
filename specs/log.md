@@ -1,3 +1,7 @@
+# 2026-12-11
+
+* **Update**: [Issues](issues.md): DM-025 (a long file name with no spaces no longer overflows the Delete dialog; every dialog column can shrink and wraps long words).
+
 # 2026-12-06
 
 * **Update**: [Issues](issues.md): DM-024 (a flaky engine progress test on the Windows runner; to be made deterministic next round).
