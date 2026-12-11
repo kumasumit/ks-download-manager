@@ -4,7 +4,7 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
-## [0.6.3] - 2026-12-11
+## [macOS 0.6.3] - 2026-12-11
 
 ### Fixed
 
