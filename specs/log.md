@@ -1,3 +1,7 @@
+# 2026-12-12
+
+* **Update**: [Issues](issues.md) and [Progress](progress.md): DM-025 fixed in macOS 0.6.3 and tested on the real Windows laptop for Windows 0.6.3.
+
 # 2026-12-11
 
 * **Update**: [Issues](issues.md): DM-025 (a long file name with no spaces no longer overflows the Delete dialog; every dialog column can shrink and wraps long words).

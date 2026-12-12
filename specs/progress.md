@@ -7,6 +7,12 @@ tags: [plan, progress]
 
 # Progress
 
+## 0.6.3: DM-025, the Delete dialog and long file names (2026-12-12)
+
+- Fix `960275b` on `dev`: every dialog column can shrink and breaks long words (`alert-dialog.tsx`, `dialog.tsx`); test `shared/test/ui/dialogOverflow.test.ts`.
+- macOS: `mac-v0.6.3` released 2026-12-11 (ks-utility v0.26.0; Release run 48816776118); checked on the Mac in the DEV build at the default, smallest and full-screen sizes.
+- Windows: DEV build of `ac86652` (Release run 48900097460) passed every check on the owner's real Windows 11 laptop on 2026-12-12: installed next to production, the Delete dialog with a long name without spaces fits at the default window, the smallest window and 150% scale, and the standard checks a to g passed (d for Windows dark only). Release `windows-v0.6.3` follows with the owner's approval. No Chrome release (the extension is unchanged since 0.6.2).
+
 ## Next (after 0.6.1)
 
 - **Windows hands-on pass: 2026-12-06**, by the owner on the real Windows 11 laptop (DEV builds, rounds 1 to 4); Windows is no longer a Beta from 0.6.2 (owner: "Yes, drop Beta"). The installer is `…-windows-x64-setup.exe` (no `-beta`); the updater picks an installer by platform, `x64` and `setup`, so 0.6.1 and 0.6.0 find it (test `an_installer_without_beta_in_its_name_is_offered_to_older_versions`). Release notes list DM-008, DM-009 and DM-007.
