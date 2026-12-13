@@ -61,6 +61,7 @@ jobs:
       platform: ${{ inputs.platform || 'all' }}
       production-commit: ${{ inputs.production-commit }}
       platforms: "mac windows chrome"
+      ci-workflow: "ci.yml"
       set-version: node shared/scripts/set-version.mjs "$KS_TAG"
 
   # What this release builds and attaches: exactly these files, by name.
@@ -116,6 +117,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ffmpeg-source
+          compression-level: 0
           path: out/
           if-no-files-found: error
 
@@ -273,6 +275,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-arm64
+          compression-level: 0
           path: shared/release/
           if-no-files-found: error
 
@@ -327,6 +330,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension
+          compression-level: 0
           path: shared/release/
           if-no-files-found: error
 
@@ -361,6 +365,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ffmpeg-windows
+          compression-level: 0
           path: ffmpeg-work/out-windows-x86_64/
           if-no-files-found: error
 
@@ -427,6 +432,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
+          compression-level: 0
           path: shared/release/
           if-no-files-found: error
 

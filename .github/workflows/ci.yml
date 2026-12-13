@@ -7,6 +7,8 @@ name: CI
 
 on:
   push:
+    # Only dev pushes run CI; tags and main fast-forwards were already checked on dev.
+    branches: [dev]
     # A push that changes only docs starts no CI (tags are never filtered, so a release always
     # runs; pull requests are not filtered either).
     paths-ignore: ["specs/**", "**/*.md", "docs/**"]
@@ -233,6 +235,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer-unsigned
+          compression-level: 0
           path: shared/src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 14
