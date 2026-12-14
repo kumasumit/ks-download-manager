@@ -7,14 +7,29 @@
  and the window layout (DM-020) run in real Chrome: `npm --prefix shared run test:dialog` (SKIP here).
  The list is seeded in the DEV data folder %APPDATA%\com.ks.downloadmanager.dev; the existing downloads.json is saved first and put back at the end.
 #>
-param([Parameter(Mandatory)][string]$Setup, [string]$PreviousSetup, [string]$Work = (Join-Path $env:TEMP 'dm-checks'))
+param([Parameter(Mandatory)][string]$Setup, [string]$PreviousSetup, [string]$Work = (Join-Path $env:TEMP 'dm-checks'), [string]$RunId = 'manual', [string]$StatusFile = (Join-Path $Work 'status.txt'))
 $ErrorActionPreference = 'Stop'
 $failed = 0
-function Check($name, [scriptblock]$body) {
-    try { $ok = & $body; if ($ok -eq $true) { Write-Host "PASS  $name" } else { Write-Host "FAIL  $name  ($ok)"; $script:failed++ } }
-    catch { Write-Host "FAIL  $name  ($($_.Exception.Message))"; $script:failed++ }
+
+$lines = New-Object System.Collections.Generic.List[string]
+function Log($line) { Write-Host $line; $script:lines.Add([string]$line) }
+function Write-Status {
+    # The run-bound final status line (AST-008): all log lines first, then {"runId":"...","result":"PASS|FAIL"} as the LAST line. The whole file is
+    # written to <path>.tmp and moved into place as the last action, so a reader never sees a half-written file.
+    $result = if ($script:failed -gt 0) { 'FAIL' } else { 'PASS' }
+    $final = [ordered]@{ runId = $RunId; result = $result } | ConvertTo-Json -Compress
+    $all = @($script:lines) + $final
+    $tmp = "$StatusFile.tmp"
+    New-Item -ItemType Directory -Force (Split-Path -Parent $StatusFile) | Out-Null
+    [IO.File]::WriteAllLines($tmp, [string[]]$all, (New-Object Text.UTF8Encoding($true)))
+    Move-Item -LiteralPath $tmp -Destination $StatusFile -Force
 }
-function Skip($name, $why) { Write-Host "SKIP  $name  ($why)" }
+function Check($name, [scriptblock]$body) {
+    try { $ok = & $body; if ($ok -eq $true) { Log "PASS  $name" } else { Log "FAIL  $name  ($ok)"; $script:failed++ } }
+    catch { Log "FAIL  $name  ($($_.Exception.Message))"; $script:failed++ }
+}
+function Skip($name, $why) { Log "SKIP  $name  ($why)" }
+try {
 New-Item -ItemType Directory -Force $Work | Out-Null
 $Setup = (Resolve-Path $Setup).Path
 $data = Join-Path $env:APPDATA 'com.ks.downloadmanager.dev'
@@ -69,5 +84,8 @@ finally {
     StopApp
     if ($saved) { Copy-Item $saved $list -Force } else { Remove-Item $list -Force -ErrorAction SilentlyContinue }
 }
-Write-Host "dm-checks: $failed failed"
+Log "dm-checks: $failed failed"
+}
+catch { Log "FAIL  the checks stopped early ($($_.Exception.Message))"; $failed++ }
+finally { Write-Status }
 exit $(if ($failed -gt 0) { 1 } else { 0 })
