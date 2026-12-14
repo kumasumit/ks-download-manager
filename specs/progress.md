@@ -7,7 +7,14 @@ tags: [plan, progress]
 
 # Progress
 
-## Unreleased (2026-12-14)
+## 0.6.5 released (2026-12-14)
+
+- `mac-v0.6.5` ([run 49229353692](https://github.com/kumasumit/ks-download-manager/actions/runs/49229353692)) and `windows-v0.6.5` ([run 49229352603](https://github.com/kumasumit/ks-download-manager/actions/runs/49229352603)), owner-approved, ks-utility `v0.28.0`; includes DM-024 and DM-006.
+- Why 0.6.5 and not 0.6.4: the `mac-v0.6.4` and `windows-v0.6.4` tags were pushed but never published, because the release runs stopped at the changelog check. A pushed tag is never moved, so the fixed changelog went out under new tags 0.6.5.
+- Verified: both releases published (not draft), not Latest (plain `v0.6.2` stays Latest); assets present and `SHA256SUMS` matches the downloaded files.
+- Windows laptop: per-user installer run as an upgrade of 0.6.3, now `0.6.5`, one entry in Apps & features, no scheduled tasks left. Mac: `/Applications/KS Download Manager.app` stays `0.6.3` (no safe production install script; it takes the update through "Check for updates"). DEV app left: `KS Download Manager DEV 0.6.4` on Windows.
+
+## Unreleased (after 0.6.5)
 
 - `DM-024`: `progress_reports_every_connection` in `shared/src-tauri/engine/tests/engine.rs` now waits deterministically for every connection's final transferred byte count before asserting `snap.per_connection`.
 - `DM-006`: the Chrome extension's **Download video** button (`shared/extension/src/video-idle.ts`, `shared/extension/src/video.ts`) stays visible while keyboard-focused (`focusin`/`focusout`, `:focus`/`:focus-visible`) and resets its 3 s idle timer on `keydown` and `focusin`; regression test in `shared/extension/test/video.test.ts`.
