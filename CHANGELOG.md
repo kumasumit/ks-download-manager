@@ -4,13 +4,21 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
+### Fixed
+
+- Chrome extension: the **Download video** button stays visible while it has keyboard focus and resets its idle timer on key presses and focus (`DM-006`). Ships with the next extension release.
+
+## [macOS 0.7.0] - 2026-12-14
+
 ### Changed
 
 - Settings: every setting with a choice of values is now a drop-down that shows its current value (Language, Theme, Speed limit and the On/Off settings), with the label on the left; mouse and keyboard, English and Hindi (`DM-029`).
 
-### Fixed
+## [Windows 0.7.0] - 2026-12-14
 
-- Chrome extension: the **Download video** button stays visible while it has keyboard focus and resets its idle timer on key presses and focus (`DM-006`). Ships with the next extension release.
+### Changed
+
+- Settings: every setting with a choice of values is now a drop-down that shows its current value (Language, Theme, Speed limit and the On/Off settings), with the label on the left; mouse and keyboard, English and Hindi (`DM-029`).
 
 ## [macOS 0.6.5] - 2026-12-14
 
