@@ -542,6 +542,7 @@ async fn single_stream_retries_from_the_start() {
 
 // ---- pause, crash and resume ----
 
+// issue: DM-026
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn crash_mid_download_then_resume_fetches_only_the_missing_bytes() {
     let size: u64 = 2 * 1024 * 1024;
@@ -630,6 +631,7 @@ async fn a_server_that_stops_answering_stalls_the_download_which_resumes_later()
     assert_same(&out.0, &server.data());
 }
 
+// issue: DM-026
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn waiting_for_a_connection_slot_is_not_a_stall() {
     let server = start(ServerOptions { rate: Some(512 * 1024), ..ServerOptions::new(1024 * 1024) }).await;
@@ -650,6 +652,7 @@ async fn waiting_for_a_connection_slot_is_not_a_stall() {
     assert_same(&b.0, &server.data());
 }
 
+// issue: DM-026
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn cancel_stops_every_connection_quickly_and_keeps_the_partial_file() {
     let size: u64 = 4_000_000;
@@ -847,6 +850,7 @@ async fn discard_removes_the_partial_file_and_its_map() {
 
 // ---- speed ----
 
+// issue: DM-026
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn more_connections_are_faster_against_a_per_connection_limit() {
     // Each connection is limited to 256 KB/s: 1 MB takes about 4 s on one connection and

@@ -3,7 +3,7 @@
 // the window losing the focus; only Close, Esc and Download close it. Needs Chrome
 // (`CHROME` names it); without one it is skipped, except in CI. No extra dependency.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,7 +62,10 @@ before(async () => {
 });
 
 after(async () => {
-  chrome?.kill("SIGKILL");
+  // Windows: kill() ends only the browser process; its helpers (GPU, renderers) would go on
+  // using the CPU into the next test run (DM-026), so end the whole tree.
+  if (chrome?.pid && process.platform === "win32") spawnSync("taskkill", ["/pid", String(chrome.pid), "/T", "/F"], { stdio: "ignore" });
+  else chrome?.kill("SIGKILL");
   await server?.close();
   if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
 });
