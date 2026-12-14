@@ -45,14 +45,10 @@ jobs:
           cache: npm
           cache-dependency-path: shared/package-lock.json
       - name: Cache Rust build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            shared/src-tauri/target
-          key: rust-${{ runner.os }}-${{ matrix.triple }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-${{ matrix.triple }}-
+          workspaces: shared/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       # The first part of the key changes with anything that changes how ffmpeg is built, so a
       # cache restored by it holds a current ffmpeg; the other pinned programs are re-fetched
       # when their pinned hash differs (sidecars.mjs).
@@ -142,14 +138,10 @@ jobs:
           cache: npm
           cache-dependency-path: shared/package-lock.json
       - name: Cache Rust build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            shared/src-tauri/target
-          key: rust-${{ runner.os }}-x86_64-pc-windows-msvc-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-x86_64-pc-windows-msvc-
+          workspaces: shared/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       - name: Cache bundled programs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -205,14 +197,11 @@ jobs:
           cache: npm
           cache-dependency-path: shared/package-lock.json
       - name: Cache Rust release build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            shared/src-tauri/target
-          key: rust-release-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: rust-release-${{ runner.os }}-
+          workspaces: shared/src-tauri -> target
+          prefix-key: release
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       - name: Cache bundled programs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -250,14 +239,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Cache Rust build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            shared/src-tauri/target
-          key: bench-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'shared/src-tauri/Cargo.lock') }}
-          restore-keys: bench-${{ runner.os }}-
+          workspaces: shared/src-tauri -> target
+          prefix-key: bench
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
       # The unthrottled floor is a machine-dependent sanity check: 500 MiB/s on the owner's
       # Mac (bench.rs default), 100 here, since shared runners have measured 187 to 627 MiB/s.
       # Only the floor is loosened; the speed-up, missing-count and one-connection checks are

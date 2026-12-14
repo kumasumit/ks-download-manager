@@ -153,7 +153,6 @@ jobs:
           node-version: "26"
           cache: npm
           cache-dependency-path: shared/package-lock.json
-      - run: node scripts/set-version.mjs "$KSDM_TAG"
       - name: Signing mode (Developer ID only when every Apple secret is set)
         id: mode
         env:
@@ -205,6 +204,20 @@ jobs:
       - run: npm ci
       - name: Bundled programs (hash-checked; ffmpeg built from source)
         run: node scripts/sidecars.mjs aarch64-apple-darwin
+      # Before the version is written: the release-script tests copy the unversioned files.
+      - name: Tests
+        if: needs.check.outputs.variant != 'dev' || needs.check.outputs.ci-passed != 'true'
+        run: |
+          npm run build
+          npm run test:lang
+          npm run test:ui
+          npm run test:dialog
+          npm run test:extension
+          npm run build:extension
+          node --test scripts/test/
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - run: node scripts/set-version.mjs "$KSDM_TAG"
       # No Apple secrets in this step's environment: Tauri would otherwise sign and notarise
       # by itself, before scripts/sign-macos.sh re-signs the bundled programs.
       - name: Build the app
@@ -398,7 +411,6 @@ jobs:
           node-version: "26"
           cache: npm
           cache-dependency-path: shared/package-lock.json
-      - run: node scripts/set-version.mjs "$KSDM_TAG"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-windows
@@ -419,6 +431,20 @@ jobs:
       - run: npm ci
       - name: Bundled programs (hash-checked; ffmpeg from the cross build)
         run: node scripts/sidecars.mjs x86_64-pc-windows-msvc --ffmpeg-from ffmpeg-windows
+      # Before the version is written: the release-script tests copy the unversioned files.
+      - name: Tests
+        if: needs.check.outputs.variant != 'dev' || needs.check.outputs.ci-passed != 'true'
+        run: |
+          npm run build
+          npm run test:lang
+          npm run test:ui
+          npm run test:dialog
+          npm run test:extension
+          npm run build:extension
+          node --test scripts/test/
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - run: node scripts/set-version.mjs "$KSDM_TAG"
       - name: Build the installer
         run: npm run tauri build -- --bundles nsis $KSDM_CONFIG
       - name: Name it
@@ -454,6 +480,7 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       platform: ${{ needs.check.outputs.platform }}
       rehearsal: ${{ needs.check.outputs.rehearsal }}
+      production-commit: ${{ inputs.production-commit }}
       files: ${{ needs.plan.outputs.files }}
       title: KS Download Manager ${{ needs.check.outputs.heading }}
       ks-utility: ${{ needs.check.outputs.ks-utility }}
