@@ -1,3 +1,7 @@
+# 2026-12-14
+
+* **Update**: [Issues](issues.md) and [Progress](progress.md): DM-024 (deterministic per-connection snapshot wait in `engine/tests/engine.rs`), DM-006 (Chrome extension video button stays visible while keyboard-focused and resets idle timer on `keydown` and `focusin`), and `ks-utility` pin moved from `v0.26.0` to `v0.28.0`.
+
 # 2026-12-12
 
 * **Update**: [Issues](issues.md) and [Progress](progress.md): DM-025 fixed in macOS 0.6.3 and tested on the real Windows laptop for Windows 0.6.3.

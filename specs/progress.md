@@ -7,6 +7,12 @@ tags: [plan, progress]
 
 # Progress
 
+## Unreleased (2026-12-14)
+
+- `DM-024`: `progress_reports_every_connection` in `shared/src-tauri/engine/tests/engine.rs` now waits deterministically for every connection's final transferred byte count before asserting `snap.per_connection`.
+- `DM-006`: the Chrome extension's **Download video** button (`shared/extension/src/video-idle.ts`, `shared/extension/src/video.ts`) stays visible while keyboard-focused (`focusin`/`focusout`, `:focus`/`:focus-visible`) and resets its 3 s idle timer on `keydown` and `focusin`; regression test in `shared/extension/test/video.test.ts`.
+- `ks-utility` pin moved from `v0.26.0` to `v0.28.0` (`19f6de1`) in `shared/package.json`, `shared/src-tauri/Cargo.toml`, `shared/src-tauri/engine/Cargo.toml`, `shared/package-lock.json`, and `shared/src-tauri/Cargo.lock`.
+
 ## 0.6.3: DM-025, the Delete dialog and long file names (2026-12-12)
 
 - Fix `960275b` on `dev`: every dialog column can shrink and breaks long words (`alert-dialog.tsx`, `dialog.tsx`); test `shared/test/ui/dialogOverflow.test.ts`.

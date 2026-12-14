@@ -9,11 +9,10 @@ import { distinct, offeredLabel } from "../../src/features/downloads/quality";
 import { type Reply, replyText } from "./messages";
 import { isListedVideoHost, isUnnamedPlayer, resolvedVideoUrl, videoPageUrl } from "./site-rules";
 import { type VideoChoices, entries, moveTo } from "./video-list";
+import { createIdle } from "./video-idle";
 import { corner, mainVideo } from "./video-place";
 
 const TAG = "ks-video-button";
-/** Without movement the button goes after this long. */
-const IDLE_MS = 3000;
 
 const STYLE = `
   :host { all: initial; position: fixed; z-index: 2147483647; display: flex; flex-direction: column;
@@ -97,8 +96,6 @@ function start() {
 
   let enabled = false;
   let video: HTMLVideoElement | null = null;
-  let over = false;
-  let idle: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
   /** The address the open list is about; null while it is closed. */
   let listed: string | null = null;
@@ -169,19 +166,28 @@ function start() {
   }
 
   function hide() {
-    clearTimeout(idle);
+    idle.cancel();
     if (listed !== null) close();
     if (open()) host.hidePopover();
   }
 
-  function rest() {
-    clearTimeout(idle);
-    idle = setTimeout(() => {
-      // Not while it is being used.
-      if (over || main.dataset.state || listed !== null) rest();
-      else hide();
-    }, IDLE_MS);
-  }
+  const hasMatch = (el: Element, selector: string) => {
+    try {
+      return el.matches(selector);
+    } catch {
+      return false;
+    }
+  };
+  const idle = createIdle({
+    isBusy: () => Boolean(main.dataset.state) || listed !== null,
+    hasFocus: () =>
+      root.activeElement !== null ||
+      hasMatch(host, ":focus") ||
+      hasMatch(host, ":focus-within") ||
+      hasMatch(main, ":focus") ||
+      hasMatch(main, ":focus-visible"),
+    onHide: hide,
+  });
 
   /** Shows the button on the page's video, or hides it when there is none to download. */
   function show() {
@@ -192,7 +198,7 @@ function start() {
     if (!video) return hide();
     if (!open()) host.showPopover();
     place();
-    rest();
+    idle.rest();
   }
 
   /** After the page changed: keep the shown button on the right video. */
@@ -237,7 +243,7 @@ function start() {
     list.hidden = false;
     if (inside) main.focus({ preventScroll: true }); // the choice that had the focus is gone
     place();
-    rest();
+    idle.rest();
   }
 
   /** Why there is nothing to pick; the app's own window is still one click away. */
@@ -333,12 +339,26 @@ function start() {
   for (const ev of ["click", "dblclick", "mousedown", "mouseup", "pointerdown", "pointerup", "keydown", "keyup", "wheel"]) {
     host.addEventListener(ev, (e) => e.stopPropagation());
   }
-  host.addEventListener("pointerenter", () => (over = true));
-  host.addEventListener("pointerleave", () => (over = false));
+  host.addEventListener("pointerenter", () => idle.setOver(true));
+  host.addEventListener("pointerleave", () => idle.setOver(false));
+  host.addEventListener("focusin", () => idle.setFocused(true));
+  host.addEventListener("focusout", () => idle.setFocused(false));
 
   // Media events do not bubble: caught on the way down.
   document.addEventListener("playing", playing, true);
   document.addEventListener("pointerdown", notice, true);
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!enabled) return;
+      if (open()) {
+        idle.onKeydown();
+        return;
+      }
+      if (e.key === "Tab" || videos().some((v) => !v.paused)) show();
+    },
+    { capture: true, passive: true },
+  );
   let moved = 0;
   document.addEventListener(
     "pointermove",
@@ -347,7 +367,7 @@ function start() {
       moved = e.timeStamp;
       notice(e);
       if (open()) {
-        rest();
+        idle.rest();
         check();
         return;
       }

@@ -179,6 +179,7 @@ async fn segmented_download_is_identical_for_many_sizes_and_connection_counts() 
     }
 }
 
+// issue: DM-024
 #[tokio::test]
 async fn progress_reports_every_connection() {
     let server = start(ServerOptions::new(200_000)).await;
@@ -186,7 +187,19 @@ async fn progress_reports_every_connection() {
     let progress = Progress::new();
     let options = DownloadOptions { connections: 8, progress: progress.clone(), ..opts(8) };
     download(&server.url, &out.0, options).await.unwrap();
-    let snap = progress.snapshot();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let snap = loop {
+        let snap = progress.snapshot();
+        if snap.total == Some(200_000)
+            && snap.received == 200_000
+            && snap.per_connection.len() == 8
+            && snap.per_connection.iter().all(|&n| n == 25_000)
+        {
+            break snap;
+        }
+        assert!(Instant::now() < deadline, "unexpected progress snapshot: {snap:?}");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
     assert_eq!(snap.total, Some(200_000));
     assert_eq!(snap.received, 200_000);
     assert_eq!(snap.per_connection.len(), 8);

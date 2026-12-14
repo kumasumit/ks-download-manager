@@ -4,6 +4,14 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 
 ## [Unreleased]
 
+### Fixed
+
+- Chrome extension: the **Download video** button stays visible while it has keyboard focus and resets its idle timer on key presses and focus (`DM-006`).
+
+### Changed
+
+- Moved `ks-utility` to `v0.28.0`.
+
 ## [Windows 0.6.3] - 2026-12-12
 
 ### Fixed

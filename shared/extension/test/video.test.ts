@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { contentAdd, contentLookup } from "../src/messages.ts";
 import { entries, moveTo } from "../src/video-list.ts";
+import { IDLE_MS, createIdle } from "../src/video-idle.ts";
 import { VIDEO_MATCHES, isListedVideoHost, isUnnamedPlayer, resolvedVideoUrl, unnamedPlayerVideo, videoPageUrl } from "../src/site-rules.ts";
 import { corner, mainVideo } from "../src/video-place.ts";
 
@@ -184,4 +185,76 @@ test("a key pressed right after opening the list picks nothing: only arrows, Hom
   assert.equal(moveTo("ArrowUp", -1, 3), 2);
   assert.equal(moveTo("Home", -1, 3), 0);
   assert.equal(moveTo("End", -1, 3), 2);
+});
+
+// issue: DM-006
+test("the button stays visible while keyboard-focused and resets the idle timer on keydown and focusin", () => {
+  let now = 0;
+  let nextId = 1;
+  const scheduled = new Map<number, { at: number; fn: () => void }>();
+  const timers = {
+    setTimeout(fn: () => void, ms: number) {
+      const id = nextId++;
+      scheduled.set(id, { at: now + ms, fn });
+      return id as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimeout(id: ReturnType<typeof setTimeout>) {
+      scheduled.delete(id as unknown as number);
+    },
+  };
+  const advance = (ms: number) => {
+    const target = now + ms;
+    while (true) {
+      const due = [...scheduled.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      scheduled.delete(due[0]);
+      now = due[1].at;
+      due[1].fn();
+    }
+    now = target;
+  };
+
+  let hidden = 0;
+  let domFocus = false;
+  const idle = createIdle({
+    timers,
+    isBusy: () => false,
+    hasFocus: () => domFocus,
+    onHide: () => {
+      hidden++;
+    },
+  });
+
+  // Keydown resets the 3 s idle countdown so a keyboard user is not cut off mid-Tab.
+  idle.rest();
+  advance(IDLE_MS - 500);
+  assert.equal(hidden, 0);
+  idle.onKeydown();
+  advance(IDLE_MS - 500);
+  assert.equal(hidden, 0, "keydown extended the idle deadline by a full IDLE_MS");
+
+  // Focusing the button (focusin) resets the timer and keeps it visible indefinitely while focused.
+  idle.setFocused(true);
+  domFocus = true;
+  advance(IDLE_MS * 4);
+  assert.equal(hidden, 0, "stays visible across idle ticks while focused");
+
+  // Even if focusin did not fire, DOM focus (:focus / :focus-visible / activeElement) keeps it visible.
+  idle.setFocused(false);
+  advance(IDLE_MS * 2);
+  assert.equal(hidden, 0, "DOM focus guard keeps it visible until focus actually leaves");
+
+  // Once focus leaves (focusout + no DOM focus), it hides after IDLE_MS.
+  domFocus = false;
+  idle.setFocused(false);
+  advance(IDLE_MS - 1);
+  assert.equal(hidden, 0);
+  advance(1);
+  assert.equal(hidden, 1);
+
+  const script = file("src/video.ts");
+  assert.match(script, /addEventListener\("focusin"/);
+  assert.match(script, /addEventListener\("focusout"/);
+  assert.match(script, /addEventListener\(\s*"keydown"/);
+  assert.match(script, /:focus-visible/);
 });
