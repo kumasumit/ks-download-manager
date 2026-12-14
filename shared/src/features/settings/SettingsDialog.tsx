@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { ChoiceRow } from "@/features/settings/ChoiceRow";
+import { fromOnOff, fromSpeedMode, toOnOff, toSpeedMode } from "@/features/settings/choices";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +22,7 @@ import { api, message, type LeftoverItem, type Settings } from "@/features/downl
 import { displayPath } from "@/features/downloads/displayPath";
 import { formatBytes } from "@/features/downloads/format";
 import type { Category } from "@/features/downloads/types";
-import { isDevVersion, THEME_MODES, type ThemeMode } from "ks-utility";
+import { isDevVersion, resolveLanguage, THEME_MODES, type ThemeMode } from "ks-utility";
 import { languageChanged } from "@/features/settings/languageChange";
 import { themeStore, useThemeMode } from "@/lib/theme";
 import { checkNow, installNow, noteText, useUpdates } from "@/features/update/appUpdate";
@@ -32,17 +34,30 @@ const categories: { key: Category; label: TextKey }[] = [
   { key: "other", label: "category.other" },
 ];
 
-const languages: { value: string; label: TextKey }[] = [
-  { value: "system", label: "common.language.system" },
-  { value: "en", label: "common.language.english" },
-  { value: "hi", label: "common.language.hindi" },
-];
+const languageNames: Record<string, TextKey> = {
+  en: "common.language.english",
+  hi: "common.language.hindi",
+};
 
 const themeLabels: Record<ThemeMode, TextKey> = {
   system: "common.theme.system",
   light: "common.theme.light",
   dark: "common.theme.dark",
 };
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** Whether the system is in dark mode now, redrawing when it changes. */
+function useSystemDark(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const q = window.matchMedia?.(DARK_QUERY);
+      q?.addEventListener("change", notify);
+      return () => q?.removeEventListener("change", notify);
+    },
+    () => window.matchMedia?.(DARK_QUERY).matches ?? false,
+  );
+}
 
 /** Settings keep the speed limit in bytes per second; the field shows KB/s. */
 const KB = 1024;
@@ -61,7 +76,7 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
   );
 }
 
-function NumberField(p: { id: string; label: string; value: number; min: number; max: number; onChange: (n: number) => void; hint?: string }) {
+function NumberField(p: { id: string; label: string; value: number; min: number; max?: number; onChange: (n: number) => void; hint?: string }) {
   return (
     <div className="grid grid-cols-[1fr_6rem] items-center gap-x-3 gap-y-1">
       <Label htmlFor={p.id}>{p.label}</Label>
@@ -82,6 +97,15 @@ function NumberField(p: { id: string; label: string; value: number; min: number;
 
 export function SettingsDialog({ open, onOpenChange }: Props) {
   const themeMode = useThemeMode();
+  const systemDark = useSystemDark();
+  const onOff = [
+    { value: "on", label: t("settings.on") },
+    { value: "off", label: t("settings.off") },
+  ];
+  const speedChoices = [
+    { value: "none", label: t("noLimit") },
+    { value: "limit", label: t("speedLimitSet") },
+  ];
   const [s, setS] = useState<Settings | null>(null);
   /** The language setting the window shows now (as saved when the dialog opened). */
   const shownLanguage = useRef("system");
@@ -193,49 +217,40 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
               }}
             >
               <Section title={t("settings.language")}>
-                <div className="grid grid-cols-[1fr_12rem] items-center gap-3">
-                  <Label htmlFor="set-language">{t("common.language")}</Label>
-                  <select
-                    id="set-language"
-                    value={s.language}
-                    onChange={(e) => setS({ ...s, language: e.target.value })}
-                    className="h-8 rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {languages.map((l) => (
-                      <option key={l.value} value={l.value}>
-                        {t(l.label)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <ChoiceRow
+                  id="set-language"
+                  label={t("common.language")}
+                  value={s.language}
+                  onChange={(v) => setS({ ...s, language: v })}
+                  choices={[
+                    {
+                      value: "system",
+                      label: t("settings.languageSystemNow", {
+                        language: t(languageNames[resolveLanguage(null, navigator.languages)] ?? "common.language.english"),
+                      }),
+                    },
+                    { value: "en", label: t("common.language.english") },
+                    { value: "hi", label: t("common.language.hindi") },
+                  ]}
+                />
               </Section>
 
               <Separator />
 
               <Section title={t("settings.appearance")}>
-                <div role="radiogroup" aria-labelledby="set-theme" className="grid grid-cols-[1fr_auto] items-center gap-3">
-                  <span id="set-theme" className="text-sm">
-                    {t("common.theme.title")}
-                  </span>
-                  <div className="flex overflow-hidden rounded-md border">
-                    {THEME_MODES.map((mode) => (
-                      <label
-                        key={mode}
-                        className="cursor-pointer border-l px-3 py-1 text-sm first:border-l-0 has-[:checked]:bg-primary has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
-                      >
-                        <input
-                          type="radio"
-                          name="set-theme"
-                          className="sr-only"
-                          value={mode}
-                          checked={themeMode === mode}
-                          onChange={() => themeStore().set(mode)}
-                        />
-                        {t(themeLabels[mode])}
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                <ChoiceRow
+                  id="set-theme"
+                  label={t("common.theme.title")}
+                  value={themeMode}
+                  onChange={(v) => themeStore().set(THEME_MODES.find((m) => m === v) ?? "system")}
+                  choices={THEME_MODES.map((mode) => ({
+                    value: mode,
+                    label:
+                      mode === "system"
+                        ? t("settings.themeSystemNow", { theme: t(systemDark ? "common.theme.dark" : "common.theme.light") })
+                        : t(themeLabels[mode]),
+                  }))}
+                />
               </Section>
 
               <Separator />
@@ -259,24 +274,15 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
                   onChange={(n) => setS({ ...s, perDownload: n })}
                   hint={t("perDownloadHint")}
                 />
-                <div className="grid grid-cols-[1fr_auto_6rem_auto] items-center gap-x-3 gap-y-1">
-                  <span className="text-sm font-medium">{t("speedLimit")}</span>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={!limited} onChange={(e) => setLimited(!e.target.checked)} className="size-4 accent-primary" />
-                    {t("noLimit")}
-                  </label>
-                  <Input
-                    aria-label={`${t("speedLimit")} (KB/s)`}
-                    type="number"
-                    min={1}
-                    disabled={!limited}
-                    value={Number.isFinite(kbps) ? kbps : ""}
-                    onChange={(e) => setKbps(e.target.valueAsNumber)}
-                    className="h-8 text-right tabular-nums"
-                  />
-                  <span className="text-sm text-muted-foreground">KB/s</span>
-                  <p className="col-span-4 text-xs text-muted-foreground">{t("speedLimitHint")}</p>
-                </div>
+                <ChoiceRow
+                  id="set-speed"
+                  label={t("speedLimit")}
+                  value={toSpeedMode(limited)}
+                  onChange={(v) => setLimited(fromSpeedMode(v))}
+                  choices={speedChoices}
+                />
+                {limited && <NumberField id="set-speed-kb" label={t("speedLimitKb")} value={kbps} min={1} onChange={setKbps} />}
+                <p className="text-xs text-muted-foreground">{t("speedLimitHint")}</p>
               </Section>
 
               <Separator />
@@ -303,64 +309,48 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
               <Separator />
 
               <Section title={t("add.title")}>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={s.clipboardPrefill}
-                    onChange={(e) => setS({ ...s, clipboardPrefill: e.target.checked })}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    {t("settings.clipboard")}
-                    <span className="block text-xs text-muted-foreground">{t("settings.clipboardHint")}</span>
-                  </span>
-                </label>
+                <ChoiceRow
+                  id="set-clipboard"
+                  label={t("settings.clipboard")}
+                  hint={t("settings.clipboardHint")}
+                  value={toOnOff(s.clipboardPrefill)}
+                  onChange={(v) => setS({ ...s, clipboardPrefill: fromOnOff(v) })}
+                  choices={onOff}
+                />
               </Section>
 
               <Separator />
 
               <Section title={t("settings.computer")}>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={s.keepAwake}
-                    onChange={(e) => setS({ ...s, keepAwake: e.target.checked })}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    {t("settings.keepAwake")}
-                    <span className="block text-xs text-muted-foreground">{t("settings.keepAwakeHint")}</span>
-                  </span>
-                </label>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={s.notify}
-                    onChange={(e) => setS({ ...s, notify: e.target.checked })}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    {t("settings.notify")}
-                    <span className="block text-xs text-muted-foreground">{t("settings.notifyHint")}</span>
-                  </span>
-                </label>
+                <ChoiceRow
+                  id="set-keep-awake"
+                  label={t("settings.keepAwake")}
+                  hint={t("settings.keepAwakeHint")}
+                  value={toOnOff(s.keepAwake)}
+                  onChange={(v) => setS({ ...s, keepAwake: fromOnOff(v) })}
+                  choices={onOff}
+                />
+                <ChoiceRow
+                  id="set-notify"
+                  label={t("settings.notify")}
+                  hint={t("settings.notifyHint")}
+                  value={toOnOff(s.notify)}
+                  onChange={(v) => setS({ ...s, notify: fromOnOff(v) })}
+                  choices={onOff}
+                />
               </Section>
 
               <Separator />
 
               <Section title={t("video")}>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={s.preferMp4}
-                    onChange={(e) => setS({ ...s, preferMp4: e.target.checked })}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    {t("preferMp4")}
-                    <span className="block text-xs text-muted-foreground">{t("preferMp4Hint")}</span>
-                  </span>
-                </label>
+                <ChoiceRow
+                  id="set-prefer-mp4"
+                  label={t("preferMp4")}
+                  hint={t("preferMp4Hint")}
+                  value={toOnOff(s.preferMp4)}
+                  onChange={(v) => setS({ ...s, preferMp4: fromOnOff(v) })}
+                  choices={onOff}
+                />
                 <div className="flex items-center gap-3">
                   <Button type="button" size="sm" variant="outline" disabled={update.busy} onClick={() => void updateVideo()}>
                     {update.busy && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />}
@@ -378,18 +368,14 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
                 <p className="text-xs text-muted-foreground">
                   {appUpdate.current === null ? null : isDevVersion(appUpdate.current) ? t("common.appUpdate.dev") : t("common.appUpdate.current", { version: appUpdate.current })}
                 </p>
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={s.updateCheck}
-                    onChange={(e) => setS({ ...s, updateCheck: e.target.checked })}
-                    className="mt-0.5 size-4 accent-primary"
-                  />
-                  <span>
-                    {t("common.appUpdate.auto")}
-                    <span className="block text-xs text-muted-foreground">{t("common.appUpdate.autoHint")}</span>
-                  </span>
-                </label>
+                <ChoiceRow
+                  id="set-update-check"
+                  label={t("common.appUpdate.auto")}
+                  hint={t("common.appUpdate.autoHint")}
+                  value={toOnOff(s.updateCheck)}
+                  onChange={(v) => setS({ ...s, updateCheck: fromOnOff(v) })}
+                  choices={onOff}
+                />
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     type="button"

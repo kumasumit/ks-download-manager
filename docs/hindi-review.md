@@ -171,6 +171,18 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | Custom | कस्टम | — | approved |
 | Original (unprocessed audio) | ओरिजिनल | — | approved |
 | Passthrough | पासथ्रू | — | approved |
+| Workflow | वर्कफ़्लो | कार्यप्रवाह | approved |
+| Autocomplete | ऑटोकम्प्लीट | स्वतः पूर्ण | approved |
+| Command block | कमांड ब्लॉक | — | approved |
+| Workspace | वर्कस्पेस | कार्यक्षेत्र | approved |
+| Broadcast | ब्रॉडकास्ट | प्रसारण | approved |
+| Preview | प्रीव्यू | पूर्वावलोकन | approved |
+| Composer | कंपोज़र | — | approved |
+| Branch (Git) | ब्रांच | शाखा | approved |
+| Archive | आर्काइव | — | approved |
+| Extract | एक्सट्रैक्ट करें | — | approved |
+| Compress | कम्प्रेस करें | — | approved |
+| Overwrite | ओवरराइट करें | — | approved |
 
 ## Shared catalogue (ks-utility `lang/common`)
 
@@ -428,6 +440,12 @@ Every interface string of KS Download Manager in English and Hindi, for the owne
 | `playlist.done` | {done} of {total} finished | {total} में से {done} पूरे हुए |
 | `settings.appearance` | Appearance | दिखावट |
 | `settings.language` | Language | भाषा |
+| `settings.on` | On | चालू |
+| `settings.off` | Off | बंद |
+| `settings.languageSystemNow` | System language ({language}) | सिस्टम की भाषा ({language}) |
+| `settings.themeSystemNow` | System default ({theme}) | सिस्टम डिफ़ॉल्ट ({theme}) |
+| `speedLimitSet` | Set a limit | लिमिट लगाएं |
+| `speedLimitKb` | Limit in KB/s | लिमिट (KB/s में) |
 | `error.savedText` | {text} | {text} |
 | `error.notResumable` | This server does not support resuming, so this download cannot be paused: stopping it loses what it has. | यह सर्वर फिर शुरू करने की सुविधा नहीं देता, इसलिए यह डाउनलोड रोका नहीं जा सकता: रोकने पर अब तक डाउनलोड हुआ हिस्सा खो जाएगा। |
 | `error.interrupted` | Stopped before it finished, with nothing to resume from. Resume starts it over. | पूरा होने से पहले रुक गया, और आगे से शुरू करने के लिए कुछ नहीं बचा। फिर शुरू करने पर यह शुरू से डाउनलोड होगा। |

@@ -46,7 +46,7 @@ The browser may warn about developer-mode extensions; that is expected. Once it 
 
 ## Settings
 
-Open **Settings**. Changes apply when you save.
+Open **Settings**. Every setting with a choice is a drop-down that shows its current value: click it, or press Enter or Space, move with the arrow keys, press Enter to pick and Esc to close it without a change. The theme applies at once; the other changes apply when you save.
 
 - **Language:** same as the system, English or Hindi (हिंदी).
 - **Appearance → Theme:** system default, Light or Dark.

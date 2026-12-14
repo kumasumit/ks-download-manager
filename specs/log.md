@@ -1,4 +1,5 @@
 # 2026-12-14
+- Settings choices (owner, 2026-12-14): every Settings setting with a choice of values is a drop-down showing its current value (Language, Theme, Speed limit and the five On/Off settings); [UI](ui.md), [Issues](issues.md) DM-029.
 - Release: the `mac-v0.6.4` and `windows-v0.6.4` runs stopped at the changelog check (a platform tag needs a `## [macOS 0.6.4]`/`## [Windows 0.6.4]` heading; the DEV rehearsal with `platform=all` accepted `## [0.6.4]`). Nothing was published; the same tested code (`b32da42`) is released as macOS and Windows 0.6.5 with the owner's approval.
 
 * **Update**: [Issues](issues.md): DM-027 (a downloads list or settings file that starts with a UTF-8 byte-order mark is read, not set aside); the Windows check seeds its list with a BOM and stops only the exact DEV exe.
