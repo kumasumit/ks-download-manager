@@ -9,6 +9,7 @@ All notable changes to KS Download Manager. The layout follows [Keep a Changelog
 ### Fixed
 
 - Chrome extension: the **Download video** button stays visible while it has keyboard focus and resets its idle timer on key presses and focus (`DM-006`).
+- A download list (or settings file) that starts with a UTF-8 byte-order mark, as Windows tools write when a file is edited or restored, is read normally instead of being set aside as unreadable (`DM-027`).
 
 ### Changed
 

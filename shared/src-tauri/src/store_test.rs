@@ -61,3 +61,24 @@
         assert!(text.contains("example.com/"), "the last good list is in the copy");
         fs::remove_dir_all(&dir).unwrap();
     }
+
+    // issue: DM-027
+    #[test]
+    fn a_list_that_starts_with_a_byte_order_mark_loads_in_full() {
+        let dir = temp_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let file = path(&dir);
+        let body = r#"{"version":1,"next_id":4,"downloads":[{"id":1,"url":"https://e.x/a","name":"a","path":"/tmp/a",
+            "category":"other","status":"paused","size":10,"received":1,"resumable":true,"error":null,"addedAt":0},
+            {"id":3,"url":"https://e.x/b","name":"b","path":"/tmp/b","category":"other","status":"paused","size":10,"received":1,
+            "resumable":true,"error":null,"addedAt":0}],"queues":[]}"#;
+        let mut bytes = vec![0xEF, 0xBB, 0xBF];
+        bytes.extend_from_slice(body.as_bytes());
+        fs::write(&file, &bytes).unwrap();
+        assert_eq!(load(&file).len(), 2);
+        assert!(file.exists(), "the list is not moved aside");
+        assert!(!fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().contains(".bad-")));
+        assert_eq!(without_bom_bytes(&bytes), body.as_bytes());
+        assert_eq!(without_bom("\u{feff}{}"), "{}");
+        fs::remove_dir_all(&dir).unwrap();
+    }

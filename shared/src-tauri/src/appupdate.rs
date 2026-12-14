@@ -150,7 +150,7 @@ impl Updater {
         }
         let last = std::fs::read(self.dir.join(STATE_FILE))
             .ok()
-            .and_then(|b| serde_json::from_slice::<State>(&b).ok())
+            .and_then(|b| serde_json::from_slice::<State>(crate::store::without_bom_bytes(&b)).ok())
             .filter(|s| s.last_check > 0)
             .map(|s| UNIX_EPOCH + Duration::from_secs(s.last_check));
         app_update::check_due(true, &self.current, last, SystemTime::now())

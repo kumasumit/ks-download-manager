@@ -19,7 +19,7 @@ New-Item -ItemType Directory -Force $Work | Out-Null
 $Setup = (Resolve-Path $Setup).Path
 $data = Join-Path $env:APPDATA 'com.ks.downloadmanager.dev'
 $list = Join-Path $data 'downloads.json'
-function StopApp { Get-Process | Where-Object { $_.ProcessName -like 'KS Download Manager DEV*' -or $_.ProcessName -like 'ks-download-manager*' } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800 }
+function StopApp { $p = Join-Path $env:LOCALAPPDATA 'KS Download Manager DEV\ks-download-manager.exe'; Get-Process | Where-Object { $_.Path -eq $p } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800 }
 function InstallSilently($file) { (Start-Process -FilePath $file -ArgumentList '/S' -Wait -PassThru).ExitCode }
 function FindExe {
     # The DEV app installs to %LOCALAPPDATA%\KS Download Manager DEV\ks-download-manager.exe; a search is only the fallback.
@@ -42,7 +42,9 @@ try {
     }
     # A list as an earlier build wrote it: 5 finished downloads (the format has been version 1 since before DM-016).
     $rows = 1..5 | ForEach-Object { '{"id":' + $_ + ',"kind":"file","url":"https://example.com/' + $_ + '.zip","name":"' + $_ + '.zip","path":"C:/Temp/aiDevTest/' + $_ + '.zip","category":"other","status":"finished","size":10,"received":10,"resumable":true,"error":null,"addedAt":1790000000000}' }
-    Set-Content -Path $list -Value ('{"version":1,"next_id":6,"downloads":[' + ($rows -join ',') + '],"queues":[]}') -Encoding UTF8
+    # Written WITH a UTF-8 byte-order mark on purpose (Windows tools add one; DM-027): the app must still read all 5.
+    $json = '{"version":1,"next_id":6,"downloads":[' + ($rows -join ',') + '],"queues":[]}'
+    [IO.File]::WriteAllBytes($list, [byte[]](0xEF,0xBB,0xBF) + [Text.Encoding]::UTF8.GetBytes($json))
     Get-ChildItem $data -Filter 'downloads.json.bad*' -ErrorAction SilentlyContinue | Remove-Item -Force
 
     Check 'the new DEV setup installs silently over the installed build (exit 0)' { $c = InstallSilently $Setup; if ($c -eq 0) { $true } else { "exit $c" } }

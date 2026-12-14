@@ -49,7 +49,7 @@ pub fn read(file: &Path) -> Option<Marker> {
     if !meta.is_file() || meta.len() > MAX_LEN {
         return None;
     }
-    let m: Marker = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    let m: Marker = serde_json::from_slice(crate::store::without_bom_bytes(&std::fs::read(file).ok()?)).ok()?;
     (m.app == APP).then_some(m)
 }
 

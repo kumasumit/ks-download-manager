@@ -1,5 +1,6 @@
 # 2026-12-14
 
+* **Update**: [Issues](issues.md): DM-027 (a downloads list or settings file that starts with a UTF-8 byte-order mark is read, not set aside); the Windows check seeds its list with a BOM and stops only the exact DEV exe.
 * **Update**: [Issues](issues.md) and [Progress](progress.md): DM-024 (deterministic per-connection snapshot wait in `engine/tests/engine.rs`), DM-006 (Chrome extension video button stays visible while keyboard-focused and resets idle timer on `keydown` and `focusin`), and `ks-utility` pin moved from `v0.26.0` to `v0.28.0`.
 
 # 2026-12-12

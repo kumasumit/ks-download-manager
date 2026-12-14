@@ -135,7 +135,7 @@ pub fn load(file: &Path) -> Settings {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Settings::default(),
         Err(_) => return set_aside(file),
     };
-    match serde_json::from_str::<OnDisk>(&text) {
+    match serde_json::from_str::<OnDisk>(crate::store::without_bom(&text)) {
         Ok(d) if d.version == VERSION => d.settings.checked(),
         _ => set_aside(file),
     }

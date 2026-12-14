@@ -143,13 +143,25 @@ pub fn load(file: &Path) -> Vec<Record> {
     load_all(file).downloads
 }
 
+/// JSON text without a leading UTF-8 byte-order mark (Windows tools add one when a file is
+/// edited or restored); every JSON file the app reads goes through this. Files are written
+/// without it.
+pub fn without_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
+/// The same for bytes read from disk.
+pub fn without_bom_bytes(bytes: &[u8]) -> &[u8] {
+    bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes)
+}
+
 pub fn load_all(file: &Path) -> Saved {
     let text = match fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == ErrorKind::NotFound => return Saved { downloads: Vec::new(), next_id: 1, queues: Vec::new() },
         Err(_) => return Saved { downloads: set_aside(file), next_id: 1, queues: Vec::new() },
     };
-    match serde_json::from_str::<OnDisk>(&text) {
+    match serde_json::from_str::<OnDisk>(without_bom(&text)) {
         Ok(d) if d.version == VERSION => {
             let after_list = d.downloads.iter().map(|r| r.id).max().unwrap_or(0) + 1;
             let mut downloads = d.downloads;
